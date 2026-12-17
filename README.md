@@ -5,7 +5,22 @@ This is a fork of [Seerr](https://github.com/seerr-team/seerr) that adds two thi
 - **Audiobook requests.** People search the Audible catalog and request books. Approved requests go to [Listenarr](https://github.com/Listenarrs/Listenarr). With [Audiobookshelf](https://www.audiobookshelf.org) connected, books that are already there are marked. Set it up under **Settings > Audiobooks**.
 - **Use with a screen reader.** Every control has a name, dialogs and page changes move the focus, and messages are spoken.
 
-To install it, use [compose.books.yaml](./compose.books.yaml). It only updates from this repository, never from the original project.
+## Install on Windows
+
+1. Download [Seerr-Setup.exe](https://github.com/BestYohman/seerr/releases/latest/download/Seerr-Setup.exe) and run it. Windows warns about it because it is not signed: choose **More info**, then **Run anyway**.
+2. Open http://localhost:5055 and follow the setup.
+
+Seerr runs as a Windows service, so it starts with the computer and nobody has to be signed in. Docker is not needed. Settings and requests are in `C:\ProgramData\Seerr`. To update, choose **Update Seerr** in the Start menu.
+
+Connect programs on the same computer with `http://localhost` and their port.
+
+## Install with Docker
+
+Use [compose.books.yaml](./compose.books.yaml).
+
+Both only update from this repository, never from the original project.
+
+## Branches
 
 The work is on the `main` branch. `develop` is an unchanged copy of the original.
 

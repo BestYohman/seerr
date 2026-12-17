@@ -598,6 +598,29 @@ settingsRoutes.get(
   }
 );
 
+/**
+ * `.machinelogs.json` is a link to the current log. Windows only lets
+ * administrators make links, so without one this is the newest log itself.
+ */
+const getLogFile = (): string => {
+  const folder = process.env.CONFIG_DIRECTORY
+    ? `${process.env.CONFIG_DIRECTORY}/logs`
+    : path.join(__dirname, '../../../config/logs');
+  const link = path.join(folder, '.machinelogs.json');
+
+  if (fs.existsSync(link)) {
+    return link;
+  }
+
+  const newest = fs
+    .readdirSync(folder)
+    .filter((name) => /^\.machinelogs-.*\.json(?:\.\d+)?$/.test(name))
+    .map((name) => path.join(folder, name))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+
+  return newest ?? link;
+};
+
 settingsRoutes.get(
   '/logs',
   rateLimit({ windowMs: 60 * 1000, max: 50 }),
@@ -625,9 +648,7 @@ settingsRoutes.get(
         filter = ['debug', 'info', 'warn', 'error'];
     }
 
-    const logFile = process.env.CONFIG_DIRECTORY
-      ? `${process.env.CONFIG_DIRECTORY}/logs/.machinelogs.json`
-      : path.join(__dirname, '../../../config/logs/.machinelogs.json');
+    const logFile = getLogFile();
     const logs: LogMessage[] = [];
     const logMessageProperties = [
       'timestamp',

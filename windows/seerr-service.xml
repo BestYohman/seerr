@@ -1,0 +1,21 @@
+<service>
+  <id>Seerr</id>
+  <name>Seerr</name>
+  <description>Requests for movies, series and audiobooks. Open it at http://localhost:5055</description>
+  <executable>%BASE%\..\node\node.exe</executable>
+  <arguments>dist\index.js</arguments>
+  <workingdirectory>%BASE%\..\app</workingdirectory>
+  <env name="NODE_ENV" value="production" />
+  <env name="PORT" value="5055" />
+  <env name="CONFIG_DIRECTORY" value="%ProgramData%\Seerr" />
+  <env name="NEXT_TELEMETRY_DISABLED" value="1" />
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <logpath>%ProgramData%\Seerr\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>
