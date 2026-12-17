@@ -29,7 +29,7 @@ const messages = defineMessages('components.Settings.SettingsAbout.Releases', {
 });
 
 const REPO_RELEASE_API =
-  'https://api.github.com/repos/seerr-team/seerr/releases?per_page=20';
+  'https://api.github.com/repos/BestYohman/seerr/releases?per_page=20';
 
 interface GitHubRelease {
   url: string;
@@ -142,7 +142,7 @@ const Releases = ({ currentVersion }: ReleasesProps) => {
 
   return (
     <div>
-      <h3 className="heading">{intl.formatMessage(messages.releases)}</h3>
+      <h2 className="heading">{intl.formatMessage(messages.releases)}</h2>
       <div className="section space-y-3">
         {data.map((release, index) => {
           return (

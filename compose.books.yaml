@@ -1,0 +1,22 @@
+# Runs this fork with Docker:  docker compose -f compose.books.yaml up -d
+# Get the newest version:      docker compose -f compose.books.yaml up -d --pull always
+#
+# Addresses to fill in on the settings pages, for programs on the same computer:
+#   Listenarr       http://host.docker.internal:4545
+#   Audiobookshelf  http://host.docker.internal:13378
+services:
+  seerr:
+    image: ghcr.io/bestyohman/seerr:latest
+    container_name: seerr
+    environment:
+      - TZ=America/New_York
+    ports:
+      - 5055:5055
+    volumes:
+      - seerr-config:/app/config
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+
+volumes:
+  seerr-config:

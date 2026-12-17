@@ -1,3 +1,16 @@
+# Seerr with Audiobooks
+
+This is a fork of [Seerr](https://github.com/seerr-team/seerr) that adds two things:
+
+- **Audiobook requests.** People search the Audible catalog and request books. Approved requests go to [Listenarr](https://github.com/Listenarrs/Listenarr). With [Audiobookshelf](https://www.audiobookshelf.org) connected, books that are already there are marked. Set it up under **Settings > Audiobooks**.
+- **Use with a screen reader.** Every control has a name, dialogs and page changes move the focus, and messages are spoken.
+
+To install it, use [compose.books.yaml](./compose.books.yaml). It only updates from this repository, never from the original project.
+
+The work is on the `main` branch. `develop` is an unchanged copy of the original.
+
+---
+
 <p align="center">
 <img src="./public/logo_full.svg" alt="Seerr" style="margin: 20px 0;">
 </p>
