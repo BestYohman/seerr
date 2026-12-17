@@ -22,6 +22,10 @@ export interface NotificationPayload {
   pendingRequestsCount?: number;
 }
 
+/** Requests for books are sent with a stand-in for `media` and `request`. */
+export const isBookNotification = (payload: NotificationPayload): boolean =>
+  (payload.media?.mediaType as string | undefined) === 'book';
+
 export abstract class BaseAgent<T extends NotificationAgentConfig> {
   protected settings?: T;
   public constructor(settings?: T) {

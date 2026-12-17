@@ -94,7 +94,8 @@ self.addEventListener('push', (event) => {
     });
   }
 
-  if (payload.notificationType === 'MEDIA_PENDING') {
+  // Book requests come without an id and are handled on their own page
+  if (payload.notificationType === 'MEDIA_PENDING' && payload.requestId) {
     options.actions.push(
       {
         action: 'approve',

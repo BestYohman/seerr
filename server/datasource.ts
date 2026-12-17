@@ -1,4 +1,6 @@
 import { Blocklist } from '@server/entity/Blocklist';
+import { Book } from '@server/entity/Book';
+import { BookRequest } from '@server/entity/BookRequest';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import Issue from '@server/entity/Issue';
 import IssueComment from '@server/entity/IssueComment';
@@ -26,6 +28,8 @@ const DB_SSL_PREFIX = 'DB_SSL_';
 
 const entities = [
   Blocklist,
+  Book,
+  BookRequest,
   DiscoverSlider,
   Issue,
   IssueComment,

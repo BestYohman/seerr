@@ -108,6 +108,34 @@ interface Quota {
   quotaDays?: number;
 }
 
+export interface ListenarrSettings {
+  enabled: boolean;
+  /** Where Seerr reaches Listenarr, such as http://192.168.1.10:4545 */
+  url: string;
+  apiKey: string;
+  /** Where people open Listenarr, when that is a different address */
+  externalUrl: string;
+  region: string;
+  /** Listenarr's own default is used when these are not set */
+  qualityProfileId?: number;
+  rootFolder: string;
+  searchNow: boolean;
+}
+
+export interface AudiobookshelfSettings {
+  enabled: boolean;
+  url: string;
+  apiKey: string;
+  externalUrl: string;
+}
+
+export interface BookSettings {
+  listenarr: ListenarrSettings;
+  audiobookshelf: AudiobookshelfSettings;
+  autoApprove: boolean;
+  quota: Required<Quota>;
+}
+
 export enum MetadataProviderType {
   TMDB = 'tmdb',
   TVDB = 'tvdb',
@@ -210,6 +238,7 @@ interface FullPublicSettings extends PublicSettings {
   partialRequestsEnabled: boolean;
   enableSpecialEpisodes: boolean;
   cacheImages: boolean;
+  booksEnabled: boolean;
   vapidPublic: string;
   enablePushRegistration: boolean;
   locale: string;
@@ -372,7 +401,8 @@ export type JobId =
   | 'jellyfin-full-scan'
   | 'image-cache-cleanup'
   | 'availability-sync'
-  | 'process-blocklisted-tags';
+  | 'process-blocklisted-tags'
+  | 'book-sync';
 
 export interface AllSettings {
   clientId: string;
@@ -385,6 +415,7 @@ export interface AllSettings {
   tautulli: TautulliSettings;
   radarr: RadarrSettings[];
   sonarr: SonarrSettings[];
+  books: BookSettings;
   public: PublicSettings;
   notifications: NotificationSettings;
   jobs: Record<JobId, JobSettings>;
@@ -463,6 +494,28 @@ class Settings {
       },
       radarr: [],
       sonarr: [],
+      books: {
+        listenarr: {
+          enabled: false,
+          url: '',
+          apiKey: '',
+          externalUrl: '',
+          region: 'us',
+          rootFolder: '',
+          searchNow: true,
+        },
+        audiobookshelf: {
+          enabled: false,
+          url: '',
+          apiKey: '',
+          externalUrl: '',
+        },
+        autoApprove: false,
+        quota: {
+          quotaLimit: 0,
+          quotaDays: 7,
+        },
+      },
       public: {
         initialized: false,
       },
@@ -614,6 +667,9 @@ class Settings {
         'process-blocklisted-tags': {
           schedule: '0 30 1 */7 * *',
         },
+        'book-sync': {
+          schedule: '30 */5 * * * *',
+        },
       },
       network: {
         csrfProtection: false,
@@ -702,6 +758,14 @@ class Settings {
     this.data.sonarr = data;
   }
 
+  get books(): BookSettings {
+    return this.data.books;
+  }
+
+  set books(data: BookSettings) {
+    this.data.books = data;
+  }
+
   get public(): PublicSettings {
     return this.data.public;
   }
@@ -735,6 +799,7 @@ class Settings {
       partialRequestsEnabled: this.data.main.partialRequestsEnabled,
       enableSpecialEpisodes: this.data.main.enableSpecialEpisodes,
       cacheImages: this.data.main.cacheImages,
+      booksEnabled: this.data.books.listenarr.enabled,
       vapidPublic: this.vapidPublic,
       enablePushRegistration: this.data.notifications.agents.webpush.enabled,
       locale: this.data.main.locale,

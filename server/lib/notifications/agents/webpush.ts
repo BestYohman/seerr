@@ -13,7 +13,7 @@ import type { AvailableLocale } from '@server/types/languages';
 import webpush from 'web-push';
 import { Notification, shouldSendAdminNotification } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
-import { BaseAgent } from './agent';
+import { BaseAgent, isBookNotification } from './agent';
 
 const messages = defineMessages('notifications.agents.webpush', {
   autoRequested: 'Automatically submitted a new {quality}{mediaType} request.',
@@ -76,9 +76,11 @@ class WebPushAgent
     const { embedPoster } = getSettings().notifications.agents.webpush;
 
     const mediaType = payload.media
-      ? payload.media.mediaType === MediaType.MOVIE
-        ? intl.formatMessage(globalMessages.movie)
-        : intl.formatMessage(globalMessages.series)
+      ? isBookNotification(payload)
+        ? intl.formatMessage(globalMessages.audiobook)
+        : payload.media.mediaType === MediaType.MOVIE
+          ? intl.formatMessage(globalMessages.movie)
+          : intl.formatMessage(globalMessages.series)
       : undefined;
     const is4k = payload.request?.is4k;
     const quality = is4k ? '4K ' : '';
@@ -188,7 +190,9 @@ class WebPushAgent
       subject: payload.subject,
       message,
       image: embedPoster ? payload.image : undefined,
-      requestId: payload.request?.id,
+      // The service worker approves and declines media requests by this id, and
+      // book requests have ids of their own
+      requestId: isBookNotification(payload) ? undefined : payload.request?.id,
       actionUrl,
       actionUrlTitle,
       pendingRequestsCount: payload.pendingRequestsCount,

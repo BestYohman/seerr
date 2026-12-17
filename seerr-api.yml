@@ -24,6 +24,8 @@ tags:
     description: Endpoints related to request management.
   - name: movies
     description: Endpoints related to retrieving movies and their details.
+  - name: books
+    description: Endpoints related to audiobooks and their requests.
   - name: tv
     description: Endpoints related to retrieving TV series and their details.
   - name: other
@@ -3069,6 +3071,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SonarrSettings'
+  /settings/books:
+    get:
+      summary: Get audiobook settings
+      description: Returns the Listenarr and Audiobookshelf settings.
+      tags:
+        - settings
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      summary: Update audiobook settings
+      description: Replaces the Listenarr and Audiobookshelf settings.
+      tags:
+        - settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /settings/books/listenarr/test:
+    post:
+      summary: Test Listenarr
+      description: Returns the quality profiles and folders of Listenarr when it can be reached.
+      tags:
+        - settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  example: http://192.168.1.10:4545
+                apiKey:
+                  type: string
+              required:
+                - url
+                - apiKey
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /settings/books/audiobookshelf/test:
+    post:
+      summary: Test Audiobookshelf
+      description: Returns how many audiobooks Audiobookshelf has when it can be reached.
+      tags:
+        - settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  example: http://192.168.1.10:4545
+                apiKey:
+                  type: string
+              required:
+                - url
+                - apiKey
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
   /settings/public:
     get:
       summary: Get public settings
@@ -6865,6 +6954,206 @@ paths:
           description: Status must be approve or decline
         '409':
           description: Only pending requests can be approved or declined
+  /book/search:
+    get:
+      summary: Search for audiobooks
+      description: Searches the Audible catalog through Listenarr.
+      tags:
+        - books
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/series/{asin}:
+    get:
+      summary: Get the books of a series
+      description: Returns every audiobook of a series with its availability.
+      tags:
+        - books
+      parameters:
+        - in: path
+          name: asin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/quota:
+    get:
+      summary: Get the audiobook request limit
+      description: Returns how many audiobooks the signed-in user can still request.
+      tags:
+        - books
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/request:
+    get:
+      summary: Get audiobook requests
+      description: Returns all requests for users who can see them, and their own for others.
+      tags:
+        - books
+      parameters:
+        - in: query
+          name: take
+          required: false
+          schema:
+            type: number
+        - in: query
+          name: skip
+          required: false
+          schema:
+            type: number
+        - in: query
+          name: filter
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: mine
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      summary: Request an audiobook
+      description: Creates a request. It goes to Listenarr once it is approved.
+      tags:
+        - books
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asin:
+                  type: string
+                  pattern: '^[A-Za-z0-9]{10}$'
+                  example: B002V5D7KC
+                userId:
+                  type: number
+                anotherRecording:
+                  type: boolean
+                  description: Request this recording although a copy with the same title is in Audiobookshelf.
+              required:
+                - asin
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/request/count:
+    get:
+      summary: Count waiting audiobook requests
+      description: Returns the number of requests waiting for approval.
+      tags:
+        - books
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/request/{requestId}:
+    delete:
+      summary: Delete an audiobook request
+      description: Users can delete their own requests while those wait for approval.
+      tags:
+        - books
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: number
+      responses:
+        '204':
+          description: Success
+  /book/request/{requestId}/approve:
+    post:
+      summary: Approve an audiobook request
+      description: Also sends a failed request to Listenarr again.
+      tags:
+        - books
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/request/{requestId}/decline:
+    post:
+      summary: Decline an audiobook request
+      description: Declines a request that waits for approval.
+      tags:
+        - books
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+  /book/{asin}:
+    get:
+      summary: Get an audiobook
+      description: Returns an audiobook with its availability and requests.
+      tags:
+        - books
+      parameters:
+        - in: path
+          name: asin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
   /movie/{movieId}:
     get:
       summary: Get movie details

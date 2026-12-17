@@ -1,6 +1,7 @@
 import { MediaServerType } from '@server/constants/server';
 import blocklistedTagsProcessor from '@server/job/blocklistedTagsProcessor';
 import availabilitySync from '@server/lib/availabilitySync';
+import bookSync from '@server/lib/books/sync';
 import downloadTracker from '@server/lib/downloadtracker';
 import ImageProxy from '@server/lib/imageproxy';
 import refreshToken from '@server/lib/refreshToken';
@@ -262,6 +263,22 @@ export const startJobs = (): void => {
     }),
     running: () => blocklistedTagsProcessor.status().running,
     cancelFn: () => blocklistedTagsProcessor.cancel(),
+  });
+
+  // Check for requested books that arrived every 5 minutes
+  scheduledJobs.push({
+    id: 'book-sync',
+    name: 'Audiobook Request Sync',
+    type: 'process',
+    interval: 'minutes',
+    cronSchedule: jobs['book-sync'].schedule,
+    job: schedule.scheduleJob(jobs['book-sync'].schedule, () => {
+      logger.debug('Starting scheduled job: Audiobook Request Sync', {
+        label: 'Jobs',
+      });
+      bookSync.run();
+    }),
+    running: () => bookSync.running,
   });
 
   logger.info('Scheduled jobs loaded', { label: 'Jobs' });

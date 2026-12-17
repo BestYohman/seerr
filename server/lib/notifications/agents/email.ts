@@ -14,7 +14,7 @@ import path from 'path';
 import validator from 'validator';
 import { Notification, shouldSendAdminNotification } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
-import { BaseAgent } from './agent';
+import { BaseAgent, isBookNotification } from './agent';
 
 const PUBLIC_LOGO_URL =
   'https://raw.githubusercontent.com/seerr-team/seerr/refs/heads/develop/public/logo_full.svg';
@@ -124,9 +124,11 @@ class EmailAgent
     }
 
     const mediaType = payload.media
-      ? payload.media.mediaType === MediaType.MOVIE
-        ? intl.formatMessage(globalMessages.movie)
-        : intl.formatMessage(globalMessages.series)
+      ? isBookNotification(payload)
+        ? intl.formatMessage(globalMessages.audiobook)
+        : payload.media.mediaType === MediaType.MOVIE
+          ? intl.formatMessage(globalMessages.movie)
+          : intl.formatMessage(globalMessages.series)
       : undefined;
     const is4k = payload.request?.is4k;
 
@@ -175,8 +177,9 @@ class EmailAgent
             is4k ? messages.failedRequest4k : messages.failedRequest,
             {
               mediaType,
-              service:
-                payload.media?.mediaType === MediaType.MOVIE
+              service: isBookNotification(payload)
+                ? 'Listenarr'
+                : payload.media?.mediaType === MediaType.MOVIE
                   ? 'Radarr'
                   : 'Sonarr',
             }
