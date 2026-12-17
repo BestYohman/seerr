@@ -144,6 +144,8 @@ jobs:
           Get-ChildItem installer
       - name: Install, update and remove it
         run: windows/test.ps1 -Setup "$PWD\installer\Seerr-Setup.exe"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: installer

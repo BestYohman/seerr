@@ -68,6 +68,13 @@ Assert ((Install) -eq 0) 'updates'
 $login = Invoke-RestMethod "$url/api/v1/auth/local" -Method Post -ContentType 'application/json' -Body '{"email":"admin@seerr.dev","password":"test1234"}'
 Assert ($login.id -eq 1) 'and keeps the people and settings'
 
+# With the updater from the Start menu, which gets the published version
+Set-Content "$app\version.txt" '0.0.1'
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$app\update.ps1" -Quiet | Write-Host
+Assert ($LASTEXITCODE -eq 0) 'the updater works'
+Assert ((Get-Content "$app\version.txt") -ne '0.0.1') 'and installed the published version'
+Assert ((Get-Service Seerr).Status -eq 'Running') 'which runs'
+
 # Removing
 Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
 for ($i = 0; $i -lt 30 -and (Test-Path $app); $i++) { Start-Sleep 2 }

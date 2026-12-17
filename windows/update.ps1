@@ -1,5 +1,6 @@
 # Gets the newest installer from this fork's own releases and runs it.
-param([string]$Repository = 'BestYohman/seerr')
+# -Quiet asks nothing and shows nothing, for a scheduled task.
+param([string]$Repository = 'BestYohman/seerr', [switch]$Quiet)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -7,6 +8,7 @@ $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 
 function Show-Message([string]$Text, [string]$Buttons = 'OK', [string]$Icon = 'Information') {
+    if ($Quiet) { Write-Host $Text; return 'Yes' }
     # In front of other windows, so it gets the focus and is read out
     $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
     [System.Windows.Forms.MessageBox]::Show($owner, $Text, 'Update Seerr', $Buttons, $Icon)
@@ -14,7 +16,9 @@ function Show-Message([string]$Text, [string]$Buttons = 'OK', [string]$Icon = 'I
 
 try {
     $installed = (Get-Content (Join-Path $PSScriptRoot 'version.txt') -Raw).Trim()
-    $release = Invoke-RestMethod "https://api.github.com/repos/$Repository/releases/latest" -UseBasicParsing
+    $headers = @{}
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+    $release = Invoke-RestMethod "https://api.github.com/repos/$Repository/releases/latest" -Headers $headers -UseBasicParsing
     $newest = $release.tag_name.TrimStart('v')
 
     if ([version]$newest -le [version]$installed) {
@@ -35,7 +39,7 @@ try {
     if ($asset.digest -and $asset.digest -ne $hash) { throw 'The download is damaged.' }
 
     # Windows asks for permission here. The installer itself shows its progress.
-    $process = Start-Process $file -ArgumentList '/SILENT' -Verb RunAs -Wait -PassThru
+    $process = Start-Process $file -ArgumentList $(if ($Quiet) { '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' } else { '/SILENT' }) -Verb RunAs -Wait -PassThru
     Remove-Item $file -ErrorAction SilentlyContinue
     if ($process.ExitCode -ne 0) { throw "The installer stopped with code $($process.ExitCode)." }
 
