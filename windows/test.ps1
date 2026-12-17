@@ -19,6 +19,7 @@ function Assert($Condition, [string]$What) {
 
 function Install {
     $p = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$env:TEMP\install.log`"" -Wait -PassThru
+    Write-Host "   took $([int]((Get-Date) - $p.StartTime).TotalSeconds) seconds"
     $p.ExitCode
 }
 
