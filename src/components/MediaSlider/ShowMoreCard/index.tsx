@@ -44,8 +44,6 @@ const ShowMoreCard = ({ url, posters }: ShowMoreCardProps) => {
           setHovered(true);
         }
       }}
-      role="link"
-      tabIndex={0}
     >
       <div
         className={`relative w-36 transform-gpu cursor-pointer overflow-hidden rounded-xl text-white shadow-lg ring-1 transition duration-150 ease-in-out sm:w-36 md:w-44 ${

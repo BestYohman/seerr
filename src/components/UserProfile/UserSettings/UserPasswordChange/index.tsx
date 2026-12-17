@@ -95,7 +95,7 @@ const UserPasswordChange = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">{intl.formatMessage(messages.password)}</h3>
+          <h2 className="heading">{intl.formatMessage(messages.password)}</h2>
         </div>
         <Alert
           title={intl.formatMessage(messages.nopermissionDescription)}
@@ -115,7 +115,7 @@ const UserPasswordChange = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.password)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.password)}</h2>
         <p className="mt-1 text-sm text-gray-400">
           {intl.formatMessage(messages.localPasswordDescription, {
             applicationTitle: settings.currentSettings.applicationTitle,
@@ -191,7 +191,9 @@ const UserPasswordChange = () => {
                     {errors.currentPassword &&
                       touched.currentPassword &&
                       typeof errors.currentPassword === 'string' && (
-                        <div className="error">{errors.currentPassword}</div>
+                        <div className="error" role="alert">
+                          {errors.currentPassword}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -213,7 +215,9 @@ const UserPasswordChange = () => {
                   {errors.newPassword &&
                     touched.newPassword &&
                     typeof errors.newPassword === 'string' && (
-                      <div className="error">{errors.newPassword}</div>
+                      <div className="error" role="alert">
+                        {errors.newPassword}
+                      </div>
                     )}
                 </div>
               </div>
@@ -234,7 +238,9 @@ const UserPasswordChange = () => {
                   {errors.confirmPassword &&
                     touched.confirmPassword &&
                     typeof errors.confirmPassword === 'string' && (
-                      <div className="error">{errors.confirmPassword}</div>
+                      <div className="error" role="alert">
+                        {errors.confirmPassword}
+                      </div>
                     )}
                 </div>
               </div>

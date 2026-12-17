@@ -39,7 +39,7 @@ const ResetPassword = () => {
   });
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-gray-900 py-14">
+    <main className="relative flex min-h-screen flex-col bg-gray-900 py-14">
       <PageTitle title={intl.formatMessage(messages.passwordreset)} />
       <ImageFader
         forceOptimize
@@ -57,11 +57,11 @@ const ResetPassword = () => {
       </div>
       <div className="relative z-40 mt-10 flex flex-col items-center px-4 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="relative h-48 w-full max-w-full">
-          <Image src="/logo_stacked.svg" alt="Logo" fill />
+          <Image src="/logo_stacked.svg" alt="" fill />
         </div>
-        <h2 className="mt-12 text-center text-3xl font-extrabold leading-9 text-gray-100">
+        <h1 className="mt-12 text-center text-3xl font-extrabold leading-9 text-gray-100">
           {intl.formatMessage(messages.resetpassword)}
-        </h2>
+        </h1>
       </div>
       <div className="relative z-50 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div
@@ -125,7 +125,9 @@ const ResetPassword = () => {
                           {errors.email &&
                             touched.email &&
                             typeof errors.email === 'string' && (
-                              <div className="error">{errors.email}</div>
+                              <div className="error" role="alert">
+                                {errors.email}
+                              </div>
                             )}
                         </div>
                       </div>
@@ -153,7 +155,7 @@ const ResetPassword = () => {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

@@ -1,4 +1,5 @@
 import { withProperties } from '@app/utils/typeHelpers';
+import React from 'react';
 
 type TBodyProps = {
   children: React.ReactNode;
@@ -16,15 +17,20 @@ const TH = ({
   ...props
 }: React.ComponentPropsWithoutRef<'th'>) => {
   const style = [
-    'px-4 py-3 bg-gray-500 text-left text-xs leading-4 font-medium text-gray-200 uppercase tracking-wider truncate',
+    'px-4 py-3 bg-gray-600 text-left text-xs leading-4 font-medium text-gray-200 uppercase tracking-wider truncate',
   ];
 
   if (className) {
     style.push(className);
   }
 
+  // a header without a text is only there to fill the row
+  if (React.Children.toArray(children).length === 0) {
+    return <td className={style.join(' ')} />;
+  }
+
   return (
-    <th className={style.join(' ')} {...props}>
+    <th scope="col" className={style.join(' ')} {...props}>
       {children}
     </th>
   );

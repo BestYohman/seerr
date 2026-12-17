@@ -31,25 +31,21 @@ const Badge = (
 
   switch (badgeType) {
     case 'danger':
-      badgeStyle.push('bg-red-600/80 border-red-500 border !text-red-100');
+      badgeStyle.push('bg-red-800 border-red-500 border !text-red-50');
       if (href) {
-        badgeStyle.push('hover:bg-red-500');
+        badgeStyle.push('hover:bg-red-700');
       }
       break;
     case 'warning':
-      badgeStyle.push(
-        'bg-yellow-500/80 border-yellow-500 border !text-yellow-100'
-      );
+      badgeStyle.push('bg-yellow-800 border-yellow-600 border !text-yellow-50');
       if (href) {
-        badgeStyle.push('hover:bg-yellow-500');
+        badgeStyle.push('hover:bg-yellow-700');
       }
       break;
     case 'success':
-      badgeStyle.push(
-        'bg-green-500/80 border border-green-500 !text-green-100'
-      );
+      badgeStyle.push('bg-green-800 border border-green-600 !text-green-50');
       if (href) {
-        badgeStyle.push('hover:bg-green-500');
+        badgeStyle.push('hover:bg-green-700');
       }
       break;
     case 'dark':
@@ -65,11 +61,9 @@ const Badge = (
       }
       break;
     default:
-      badgeStyle.push(
-        'bg-indigo-500/80 border border-indigo-500 !text-indigo-100'
-      );
+      badgeStyle.push('bg-indigo-700 border border-indigo-500 !text-indigo-50');
       if (href) {
-        badgeStyle.push('hover:bg-indigo-500');
+        badgeStyle.push('hover:bg-indigo-600');
       }
   }
 

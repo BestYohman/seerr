@@ -31,6 +31,7 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   generalsettingsDescription:
     'Configure global and default settings for Seerr.',
   apikey: 'API Key',
+  regenerateapikey: 'Create a New API Key',
   apikeyCopied: 'Copied API key to clipboard.',
   applicationTitle: 'Application Title',
   applicationurl: 'Application URL',
@@ -155,9 +156,9 @@ const SettingsMain = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.generalsettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.generalsettingsDescription)}
         </p>
@@ -271,6 +272,9 @@ const SettingsMain = () => {
                           }}
                           className="input-action"
                           type="button"
+                          aria-label={intl.formatMessage(
+                            messages.regenerateapikey
+                          )}
                         >
                           <ArrowPathIcon />
                         </button>
@@ -293,7 +297,9 @@ const SettingsMain = () => {
                     {errors.applicationTitle &&
                       touched.applicationTitle &&
                       typeof errors.applicationTitle === 'string' && (
-                        <div className="error">{errors.applicationTitle}</div>
+                        <div className="error" role="alert">
+                          {errors.applicationTitle}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -313,7 +319,9 @@ const SettingsMain = () => {
                     {errors.applicationUrl &&
                       touched.applicationUrl &&
                       typeof errors.applicationUrl === 'string' && (
-                        <div className="error">{errors.applicationUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.applicationUrl}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -490,7 +498,7 @@ const SettingsMain = () => {
                     {errors.blocklistedTagsLimit &&
                       touched.blocklistedTagsLimit &&
                       typeof errors.blocklistedTagsLimit === 'string' && (
-                        <div className="error">
+                        <div className="error" role="alert">
                           {errors.blocklistedTagsLimit}
                         </div>
                       )}
@@ -625,7 +633,9 @@ const SettingsMain = () => {
                     {errors.youtubeUrl &&
                       touched.youtubeUrl &&
                       typeof errors.youtubeUrl === 'string' && (
-                        <div className="error">{errors.youtubeUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.youtubeUrl}
+                        </div>
                       )}
                   </div>
                 </div>

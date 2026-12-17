@@ -192,7 +192,9 @@ function JellyfinSetup({
                     />
                   </div>
                   {errors.hostname && touched.hostname && (
-                    <div className="error">{errors.hostname}</div>
+                    <div className="error" role="alert">
+                      {errors.hostname}
+                    </div>
                   )}
                 </div>
               </div>
@@ -210,7 +212,9 @@ function JellyfinSetup({
                     placeholder={intl.formatMessage(messages.port)}
                   />
                   {errors.port && touched.port && (
-                    <div className="error">{errors.port}</div>
+                    <div className="error" role="alert">
+                      {errors.port}
+                    </div>
                   )}
                 </div>
               </div>
@@ -255,7 +259,9 @@ function JellyfinSetup({
                 />
               </div>
               {errors.urlBase && touched.urlBase && (
-                <div className="error">{errors.urlBase}</div>
+                <div className="error" role="alert">
+                  {errors.urlBase}
+                </div>
               )}
             </div>
             <label
@@ -291,7 +297,9 @@ function JellyfinSetup({
                 />
               </div>
               {errors.email && touched.email && (
-                <div className="error">{errors.email}</div>
+                <div className="error" role="alert">
+                  {errors.email}
+                </div>
               )}
             </div>
             <label htmlFor="username" className="text-label">
@@ -312,7 +320,9 @@ function JellyfinSetup({
                 />
               </div>
               {errors.username && touched.username && (
-                <div className="error">{errors.username}</div>
+                <div className="error" role="alert">
+                  {errors.username}
+                </div>
               )}
             </div>
             <label htmlFor="password" className="text-label">
@@ -333,7 +343,9 @@ function JellyfinSetup({
                 />
               </div>
               {errors.password && touched.password && (
-                <div className="error">{errors.password}</div>
+                <div className="error" role="alert">
+                  {errors.password}
+                </div>
               )}
             </div>
           </div>

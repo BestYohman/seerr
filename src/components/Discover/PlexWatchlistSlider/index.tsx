@@ -40,10 +40,12 @@ const PlexWatchlistSlider = () => {
   return (
     <>
       <div className="slider-header">
-        <Link href="/discover/watchlist" className="slider-title">
-          <span>{intl.formatMessage(messages.plexwatchlist)}</span>
-          <ArrowRightCircleIcon />
-        </Link>
+        <h2 className="flex min-w-0">
+          <Link href="/discover/watchlist" className="slider-title">
+            <span>{intl.formatMessage(messages.plexwatchlist)}</span>
+            <ArrowRightCircleIcon />
+          </Link>
+        </h2>
       </div>
       <Slider
         sliderKey="watchlist"

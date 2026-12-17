@@ -1132,14 +1132,16 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
       {data.credits.cast.length > 0 && (
         <>
           <div className="slider-header">
-            <Link
-              href="/movie/[movieId]/cast"
-              as={`/movie/${data.id}/cast`}
-              className="slider-title"
-            >
-              <span>{intl.formatMessage(messages.cast)}</span>
-              <ArrowRightCircleIcon />
-            </Link>
+            <h2 className="flex min-w-0">
+              <Link
+                href="/movie/[movieId]/cast"
+                as={`/movie/${data.id}/cast`}
+                className="slider-title"
+              >
+                <span>{intl.formatMessage(messages.cast)}</span>
+                <ArrowRightCircleIcon />
+              </Link>
+            </h2>
           </div>
           <Slider
             sliderKey="cast"

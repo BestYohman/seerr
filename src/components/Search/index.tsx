@@ -1,3 +1,4 @@
+import BookMatches from '@app/components/Books/BookMatches';
 import Header from '@app/components/Common/Header';
 import ListView from '@app/components/Common/ListView';
 import PageTitle from '@app/components/Common/PageTitle';
@@ -47,6 +48,7 @@ const Search = () => {
       <div className="mb-5 mt-1">
         <Header>{intl.formatMessage(messages.searchresults)}</Header>
       </div>
+      <BookMatches query={String(router.query.query ?? '')} />
       <ListView
         items={titles}
         isEmpty={isEmpty}

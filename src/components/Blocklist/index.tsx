@@ -118,6 +118,7 @@ const Blocklist = () => {
             </span>
             <select
               id="filter"
+              aria-label={intl.formatMessage(globalMessages.filter)}
               name="filter"
               onChange={(e) => {
                 setCurrentFilter(e.target.value as Filter);
@@ -150,6 +151,7 @@ const Blocklist = () => {
             <input
               type="text"
               className="rounded-r-only"
+              aria-label={intl.formatMessage(globalMessages.search)}
               value={searchFilter}
               onChange={(e) => searchItem(e)}
             />
@@ -216,6 +218,9 @@ const Blocklist = () => {
                 pageSize: (
                   <select
                     id="pageSize"
+                    aria-label={intl.formatMessage(
+                      globalMessages.resultsperpagelabel
+                    )}
                     name="pageSize"
                     onChange={(e) => {
                       setCurrentPageSize(Number(e.target.value));
@@ -352,6 +357,8 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
                 ? `/movie/${item.tmdbId}`
                 : `/tv/${item.tmdbId}`
             }
+            tabIndex={-1}
+            aria-hidden="true"
             className="relative h-auto w-12 flex-shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105"
           >
             <CachedImage

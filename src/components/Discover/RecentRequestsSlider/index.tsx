@@ -40,10 +40,12 @@ const RecentRequestsSlider = () => {
   return (
     <>
       <div className="slider-header">
-        <Link href="/requests?filter=all" className="slider-title">
-          <span>{intl.formatMessage(sliderTitles.recentrequests)}</span>
-          <ArrowRightCircleIcon />
-        </Link>
+        <h2 className="flex min-w-0">
+          <Link href="/requests?filter=all" className="slider-title">
+            <span>{intl.formatMessage(sliderTitles.recentrequests)}</span>
+            <ArrowRightCircleIcon />
+          </Link>
+        </h2>
       </div>
 
       {hasServiceErrors &&

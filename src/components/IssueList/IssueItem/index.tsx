@@ -144,6 +144,8 @@ const IssueItem = ({ issue }: IssueItemProps) => {
                 ? `/movie/${issue.media.tmdbId}`
                 : `/tv/${issue.media.tmdbId}`
             }
+            tabIndex={-1}
+            aria-hidden="true"
             className="relative h-auto w-12 flex-shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105"
           >
             <CachedImage

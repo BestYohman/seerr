@@ -28,8 +28,6 @@ const CompanyCard = ({ image, url, name }: CompanyCardProps) => {
           setHovered(true);
         }
       }}
-      role="link"
-      tabIndex={0}
     >
       <div className="relative h-full w-full">
         <CachedImage

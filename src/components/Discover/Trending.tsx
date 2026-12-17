@@ -74,6 +74,7 @@ const Trending = () => {
             </span>
             <select
               id="mediaType"
+              aria-label={intl.formatMessage(globalMessages.mediatype)}
               name="mediaType"
               onChange={(e) => updateQueryParams('mediaType', e.target.value)}
               value={currentMediaType}
@@ -96,6 +97,7 @@ const Trending = () => {
             </span>
             <select
               id="timeWindow"
+              aria-label={intl.formatMessage(globalMessages.filter)}
               name="timeWindow"
               onChange={(e) => updateQueryParams('timeWindow', e.target.value)}
               value={currentTimeWindow}

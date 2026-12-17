@@ -4,6 +4,7 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestItem from '@app/components/RequestList/RequestItem';
+import RequestTabs from '@app/components/RequestList/RequestTabs';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -172,6 +173,7 @@ const RequestList = () => {
             </span>
             <select
               id="mediaType"
+              aria-label={intl.formatMessage(globalMessages.mediatype)}
               name="mediaType"
               onChange={(e) => {
                 setCurrentMediaType(e.target.value as MediaType);
@@ -202,6 +204,7 @@ const RequestList = () => {
             </span>
             <select
               id="filter"
+              aria-label={intl.formatMessage(globalMessages.filter)}
               name="filter"
               onChange={(e) => {
                 setCurrentFilter(e.target.value as Filter);
@@ -250,6 +253,7 @@ const RequestList = () => {
             </span>
             <select
               id="sort"
+              aria-label={intl.formatMessage(globalMessages.sortby)}
               name="sort"
               onChange={(e) => {
                 setCurrentSort(e.target.value as Sort);
@@ -292,6 +296,8 @@ const RequestList = () => {
         </div>
       </div>
 
+      {router.pathname === '/requests' && <RequestTabs />}
+
       {data.serviceErrors &&
         (data.serviceErrors.radarr.length > 0 ||
           data.serviceErrors.sonarr.length > 0) &&
@@ -310,16 +316,19 @@ const RequestList = () => {
           </div>
         )}
 
-      {data.results.map((request) => {
-        return (
-          <div className="py-2" key={`request-list-${request.id}`}>
-            <RequestItem
-              request={request}
-              revalidateList={() => revalidate()}
-            />
-          </div>
-        );
-      })}
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+      <ul role="list">
+        {data.results.map((request) => {
+          return (
+            <li className="py-2" key={`request-list-${request.id}`}>
+              <RequestItem
+                request={request}
+                revalidateList={() => revalidate()}
+              />
+            </li>
+          );
+        })}
+      </ul>
 
       {data.results.length === 0 && (
         <div className="flex w-full flex-col items-center justify-center py-24 text-white">
@@ -369,6 +378,9 @@ const RequestList = () => {
                 pageSize: (
                   <select
                     id="pageSize"
+                    aria-label={intl.formatMessage(
+                      globalMessages.resultsperpagelabel
+                    )}
                     name="pageSize"
                     onChange={(e) => {
                       setCurrentPageSize(Number(e.target.value));

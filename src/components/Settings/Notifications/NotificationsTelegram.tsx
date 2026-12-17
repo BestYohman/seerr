@@ -242,7 +242,9 @@ const NotificationsTelegram = () => {
                 {errors.botAPI &&
                   touched.botAPI &&
                   typeof errors.botAPI === 'string' && (
-                    <div className="error">{errors.botAPI}</div>
+                    <div className="error" role="alert">
+                      {errors.botAPI}
+                    </div>
                   )}
               </div>
             </div>
@@ -269,7 +271,9 @@ const NotificationsTelegram = () => {
                 {errors.botUsername &&
                   touched.botUsername &&
                   typeof errors.botUsername === 'string' && (
-                    <div className="error">{errors.botUsername}</div>
+                    <div className="error" role="alert">
+                      {errors.botUsername}
+                    </div>
                   )}
               </div>
             </div>
@@ -308,7 +312,9 @@ const NotificationsTelegram = () => {
                 {errors.chatId &&
                   touched.chatId &&
                   typeof errors.chatId === 'string' && (
-                    <div className="error">{errors.chatId}</div>
+                    <div className="error" role="alert">
+                      {errors.chatId}
+                    </div>
                   )}
               </div>
             </div>
@@ -330,7 +336,9 @@ const NotificationsTelegram = () => {
                 {errors.messageThreadId &&
                   touched.messageThreadId &&
                   typeof errors.messageThreadId === 'string' && (
-                    <div className="error">{errors.messageThreadId}</div>
+                    <div className="error" role="alert">
+                      {errors.messageThreadId}
+                    </div>
                   )}
               </div>
             </div>

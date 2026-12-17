@@ -315,14 +315,26 @@ export const releaseBook = (book: Book): Promise<void> =>
     }
   });
 
+const sending = new Set<Promise<void>>();
+
+/** Adding a book can take Listenarr a while, so nobody waits for it. */
 const inBackground = (requestId: number): void => {
-  sendToListenarr(requestId).catch((e) => {
-    logger.error('Failed to handle an approved book request', {
-      label: 'Books',
-      requestId,
-      errorMessage: e.message,
-    });
-  });
+  const promise = sendToListenarr(requestId)
+    .catch((e) => {
+      logger.error('Failed to handle an approved book request', {
+        label: 'Books',
+        requestId,
+        errorMessage: e.message,
+      });
+    })
+    .finally(() => sending.delete(promise));
+
+  sending.add(promise);
+};
+
+/** Resolves once everything on its way to Listenarr got there. */
+export const allSent = async (): Promise<void> => {
+  await Promise.all(sending);
 };
 
 const createRequest = async (

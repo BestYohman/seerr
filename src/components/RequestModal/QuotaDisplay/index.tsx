@@ -50,12 +50,17 @@ const QuotaDisplay = ({
       className="my-4 flex flex-col rounded-md border border-gray-700 p-4 backdrop-blur"
       onClick={() => setShowDetails((s) => !s)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (
+          e.target === e.currentTarget &&
+          (e.key === 'Enter' || e.key === ' ')
+        ) {
+          e.preventDefault();
           setShowDetails((s) => !s);
         }
       }}
       role="button"
       tabIndex={0}
+      aria-expanded={showDetails}
     >
       <div className="flex items-center">
         <ProgressCircle

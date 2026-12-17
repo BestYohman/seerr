@@ -393,7 +393,11 @@ const NotificationTypeSelector = ({
               />
             ))}
           </div>
-          {error && <div className="error">{error}</div>}
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
       </div>
     </div>

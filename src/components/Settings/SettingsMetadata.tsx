@@ -269,9 +269,9 @@ const SettingsMetadata = () => {
       />
 
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.metadataProviderSettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.metadataSettings)}
         </p>

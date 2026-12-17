@@ -165,7 +165,9 @@ const UserTelegramSettings = () => {
                 {errors.telegramChatId &&
                   touched.telegramChatId &&
                   typeof errors.telegramChatId === 'string' && (
-                    <div className="error">{errors.telegramChatId}</div>
+                    <div className="error" role="alert">
+                      {errors.telegramChatId}
+                    </div>
                   )}
               </div>
             </div>
@@ -187,7 +189,7 @@ const UserTelegramSettings = () => {
                 {errors.telegramMessageThreadId &&
                   touched.telegramMessageThreadId &&
                   typeof errors.telegramMessageThreadId === 'string' && (
-                    <div className="error">
+                    <div className="error" role="alert">
                       {errors.telegramMessageThreadId}
                     </div>
                   )}

@@ -196,7 +196,9 @@ const NotificationsSlack = () => {
                 {errors.webhookUrl &&
                   touched.webhookUrl &&
                   typeof errors.webhookUrl === 'string' && (
-                    <div className="error">{errors.webhookUrl}</div>
+                    <div className="error" role="alert">
+                      {errors.webhookUrl}
+                    </div>
                   )}
               </div>
             </div>

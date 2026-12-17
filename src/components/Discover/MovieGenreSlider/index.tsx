@@ -26,10 +26,12 @@ const MovieGenreSlider = () => {
   return (
     <>
       <div className="slider-header">
-        <Link href="/discover/movies/genres" className="slider-title">
-          <span>{intl.formatMessage(messages.moviegenres)}</span>
-          <ArrowRightCircleIcon />
-        </Link>
+        <h2 className="flex min-w-0">
+          <Link href="/discover/movies/genres" className="slider-title">
+            <span>{intl.formatMessage(messages.moviegenres)}</span>
+            <ArrowRightCircleIcon />
+          </Link>
+        </h2>
       </div>
       <Slider
         sliderKey="movie-genres"

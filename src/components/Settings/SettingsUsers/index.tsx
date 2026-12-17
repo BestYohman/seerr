@@ -99,7 +99,7 @@ const SettingsUsers = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.userSettings)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.userSettings)}</h2>
         <p className="description">
           {intl.formatMessage(messages.userSettingsDescription)}
         </p>
@@ -167,7 +167,7 @@ const SettingsUsers = () => {
                         {intl.formatMessage(messages.loginMethodsTip)}
                       </span>
                       {'localLogin | mediaServerLogin' in errors && (
-                        <span className="error">
+                        <span className="error" role="alert">
                           {errors['localLogin | mediaServerLogin'] as string}
                         </span>
                       )}

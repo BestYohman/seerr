@@ -152,14 +152,18 @@ const SettingsNotifications = ({ children }: SettingsNotificationsProps) => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.notificationsettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.notificationAgentSettingsDescription)}
         </p>
       </div>
-      <SettingsTabs tabType="button" settingsRoutes={settingsRoutes} />
+      <SettingsTabs
+        tabType="button"
+        settingsRoutes={settingsRoutes}
+        label={intl.formatMessage(messages.notificationsettings)}
+      />
       <div className="section">{children}</div>
     </>
   );

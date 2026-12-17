@@ -164,13 +164,14 @@ const UserNotificationsDiscord = () => {
                             placeholder={intl.formatMessage(
                               messages.discordIdPlaceholder
                             )}
+                            aria-label={intl.formatMessage(messages.discordId)}
                           />
                         </div>
                         {Array.isArray(errors.discordIds) &&
                           errors.discordIds[index] &&
                           Array.isArray(touched.discordIds) &&
                           touched.discordIds[index] && (
-                            <div className="error">
+                            <div className="error" role="alert">
                               {errors.discordIds[index]}
                             </div>
                           )}
@@ -210,7 +211,9 @@ const UserNotificationsDiscord = () => {
                 {errors.discordIds &&
                   touched.discordIds &&
                   typeof errors.discordIds === 'string' && (
-                    <div className="error">{errors.discordIds}</div>
+                    <div className="error" role="alert">
+                      {errors.discordIds}
+                    </div>
                   )}
               </div>
             </div>

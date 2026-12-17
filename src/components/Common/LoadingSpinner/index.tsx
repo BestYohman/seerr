@@ -1,7 +1,16 @@
+import globalMessages from '@app/i18n/globalMessages';
+import { useIntl } from 'react-intl';
+
 export const SmallLoadingSpinner = () => {
+  const intl = useIntl();
+
   return (
     <div className="inset-0 flex h-full w-full items-center justify-center text-gray-200">
+      <span className="sr-only">
+        {intl.formatMessage(globalMessages.loading)}
+      </span>
       <svg
+        aria-hidden="true"
         className="h-10 w-10"
         viewBox="0 0 38 38"
         xmlns="http://www.w3.org/2000/svg"
@@ -28,9 +37,15 @@ export const SmallLoadingSpinner = () => {
 };
 
 const LoadingSpinner = () => {
+  const intl = useIntl();
+
   return (
     <div className="inset-0 flex h-64 items-center justify-center text-gray-200">
+      <span className="sr-only">
+        {intl.formatMessage(globalMessages.loading)}
+      </span>
       <svg
+        aria-hidden="true"
         className="h-16 w-16"
         viewBox="0 0 38 38"
         xmlns="http://www.w3.org/2000/svg"

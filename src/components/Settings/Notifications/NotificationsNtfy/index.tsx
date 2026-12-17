@@ -237,7 +237,9 @@ const NotificationsNtfy = () => {
                 {errors.url &&
                   touched.url &&
                   typeof errors.url === 'string' && (
-                    <div className="error">{errors.url}</div>
+                    <div className="error" role="alert">
+                      {errors.url}
+                    </div>
                   )}
               </div>
             </div>
@@ -253,7 +255,9 @@ const NotificationsNtfy = () => {
                 {errors.topic &&
                   touched.topic &&
                   typeof errors.topic === 'string' && (
-                    <div className="error">{errors.topic}</div>
+                    <div className="error" role="alert">
+                      {errors.topic}
+                    </div>
                   )}
               </div>
             </div>

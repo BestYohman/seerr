@@ -1,6 +1,13 @@
+import defineMessages from '@app/utils/defineMessages';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/solid';
 import { Field } from 'formik';
 import { useState } from 'react';
+import { useIntl } from 'react-intl';
+
+const messages = defineMessages('components.Common.SensitiveInput', {
+  show: 'Show What You Typed',
+  hide: 'Hide What You Typed',
+});
 
 interface CustomInputProps extends React.ComponentProps<'input'> {
   as?: 'input';
@@ -13,6 +20,7 @@ interface CustomFieldProps extends React.ComponentProps<typeof Field> {
 type SensitiveInputProps = CustomInputProps | CustomFieldProps;
 
 const SensitiveInput = ({ as = 'input', ...props }: SensitiveInputProps) => {
+  const intl = useIntl();
   const [isHidden, setHidden] = useState(true);
   const Component = as === 'input' ? 'input' : Field;
   const componentProps =
@@ -53,6 +61,9 @@ const SensitiveInput = ({ as = 'input', ...props }: SensitiveInputProps) => {
         }}
         type="button"
         className="input-action"
+        aria-label={intl.formatMessage(
+          isHidden ? messages.show : messages.hide
+        )}
       >
         {isHidden ? <EyeSlashIcon /> : <EyeIcon />}
       </button>

@@ -241,7 +241,7 @@ const SettingsLogs = () => {
         </Modal>
       </Transition>
       <div className="mb-2">
-        <h3 className="heading">{intl.formatMessage(messages.logs)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.logs)}</h2>
         <p className="description">
           {intl.formatMessage(messages.logsDescription, {
             code: (msg: React.ReactNode) => (
@@ -260,6 +260,7 @@ const SettingsLogs = () => {
             <input
               type="text"
               className="rounded-r-only"
+              aria-label={intl.formatMessage(globalMessages.search)}
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value as string)}
             />
@@ -283,6 +284,7 @@ const SettingsLogs = () => {
               </span>
               <select
                 id="filter"
+                aria-label={intl.formatMessage(globalMessages.filter)}
                 name="filter"
                 onChange={(e) => {
                   setCurrentFilter(e.target.value as Filter);
@@ -443,6 +445,9 @@ const SettingsLogs = () => {
                         pageSize: (
                           <select
                             id="pageSize"
+                            aria-label={intl.formatMessage(
+                              globalMessages.resultsperpagelabel
+                            )}
                             name="pageSize"
                             onChange={(e) => {
                               setCurrentPageSize(Number(e.target.value));

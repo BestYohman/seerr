@@ -116,7 +116,7 @@ const Setup = () => {
   if (settings.currentSettings.initialized) return <></>;
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-center bg-gray-900 py-12">
+    <main className="relative flex min-h-screen flex-col justify-center bg-gray-900 py-12">
       <PageTitle title={intl.formatMessage(messages.setup)} />
       <ImageFader
         backgroundImages={
@@ -130,10 +130,14 @@ const Setup = () => {
       </div>
       <div className="relative z-40 px-4 sm:mx-auto sm:w-full sm:max-w-4xl">
         <div className="relative mb-10 h-48 max-w-full sm:mx-auto sm:h-64 sm:max-w-md">
-          <Image src="/logo_stacked.svg" alt="Logo" fill />
+          <Image src="/logo_stacked.svg" alt="" fill />
         </div>
         <AppDataWarning />
-        <nav className="relative z-50">
+        <h1 className="sr-only">{intl.formatMessage(messages.setup)}</h1>
+        <nav
+          className="relative z-50"
+          aria-label={intl.formatMessage(messages.setup)}
+        >
           <ul
             className="divide-y divide-gray-600 rounded-md border border-gray-600 bg-gray-800/50 md:flex md:divide-y-0"
             style={{ backdropFilter: 'blur(5px)' }}
@@ -167,9 +171,9 @@ const Setup = () => {
         <div className="mt-10 w-full rounded-md border border-gray-600 bg-gray-800/50 p-4 text-white">
           {currentStep === 1 && (
             <div className="flex flex-col items-center pb-6">
-              <div className="mb-2 flex justify-center text-xl font-bold">
+              <h2 className="mb-2 flex justify-center text-xl font-bold">
                 {intl.formatMessage(messages.welcome)}
-              </div>
+              </h2>
               <div className="mb-2 flex justify-center pb-6 text-sm">
                 {intl.formatMessage(messages.subtitle)}
               </div>
@@ -285,7 +289,7 @@ const Setup = () => {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

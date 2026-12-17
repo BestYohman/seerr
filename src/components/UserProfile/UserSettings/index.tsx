@@ -125,7 +125,10 @@ const UserSettings = ({ children }: UserSettingsProps) => {
       />
       <ProfileHeader user={user} isSettingsPage />
       <div className="mt-6">
-        <SettingsTabs settingsRoutes={settingsRoutes} />
+        <SettingsTabs
+          settingsRoutes={settingsRoutes}
+          label={intl.formatMessage(globalMessages.usersettings)}
+        />
       </div>
       <div className="mt-10 text-white">{children}</div>
     </>

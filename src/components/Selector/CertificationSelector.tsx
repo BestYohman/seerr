@@ -268,6 +268,7 @@ const CertificationSelector: React.FC<CertificationSelectorProps> = ({
         value={selectedCountry}
         onChange={handleCountryChange}
         placeholder={intl.formatMessage(messages.selectCountry)}
+        aria-label={intl.formatMessage(messages.selectCountry)}
         isClearable
         noOptionsMessage={({ inputValue }) =>
           inputValue === ''
@@ -286,6 +287,7 @@ const CertificationSelector: React.FC<CertificationSelectorProps> = ({
           value={selectedCertification}
           onChange={handleCertificationChange}
           placeholder={intl.formatMessage(messages.selectCertification)}
+          aria-label={intl.formatMessage(messages.selectCertification)}
           formatOptionLabel={formatCertificationLabel}
           isClearable
           noOptionsMessage={() => intl.formatMessage(messages.noOptions)}
@@ -304,6 +306,7 @@ const CertificationSelector: React.FC<CertificationSelectorProps> = ({
               value={selectedCertificationGte}
               onChange={handleMinCertificationChange}
               placeholder={intl.formatMessage(messages.minRating)}
+              aria-label={intl.formatMessage(messages.minRating)}
               formatOptionLabel={formatCertificationLabel}
               isClearable
               noOptionsMessage={() => intl.formatMessage(messages.noOptions)}
@@ -319,6 +322,7 @@ const CertificationSelector: React.FC<CertificationSelectorProps> = ({
               value={selectedCertificationLte}
               onChange={handleMaxCertificationChange}
               placeholder={intl.formatMessage(messages.maxRating)}
+              aria-label={intl.formatMessage(messages.maxRating)}
               formatOptionLabel={formatCertificationLabel}
               isClearable
               noOptionsMessage={() => intl.formatMessage(messages.noOptions)}

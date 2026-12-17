@@ -144,9 +144,9 @@ const UserGeneralSettings = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.generalsettings)}
-        </h3>
+        </h2>
       </div>
       <Formik
         initialValues={{
@@ -302,7 +302,9 @@ const UserGeneralSettings = () => {
                   {errors.displayName &&
                     touched.displayName &&
                     typeof errors.displayName === 'string' && (
-                      <div className="error">{errors.displayName}</div>
+                      <div className="error" role="alert">
+                        {errors.displayName}
+                      </div>
                     )}
                 </div>
               </div>
@@ -329,7 +331,9 @@ const UserGeneralSettings = () => {
                     />
                   </div>
                   {errors.email && touched.email && (
-                    <div className="error">{errors.email}</div>
+                    <div className="error" role="alert">
+                      {errors.email}
+                    </div>
                   )}
                 </div>
               </div>
@@ -433,12 +437,16 @@ const UserGeneralSettings = () => {
                           <div className="mb-4 flex items-center">
                             <input
                               type="checkbox"
+                              id="movieQuotaOverride"
                               checked={movieQuotaEnabled}
                               onChange={() => setMovieQuotaEnabled((s) => !s)}
                             />
-                            <span className="ml-2 text-gray-300">
+                            <label
+                              htmlFor="movieQuotaOverride"
+                              className="mb-0 ml-2 font-normal text-gray-300"
+                            >
                               {intl.formatMessage(messages.enableOverride)}
-                            </span>
+                            </label>
                           </div>
                           <QuotaSelector
                             isDisabled={!movieQuotaEnabled}
@@ -473,12 +481,16 @@ const UserGeneralSettings = () => {
                           <div className="mb-4 flex items-center">
                             <input
                               type="checkbox"
+                              id="tvQuotaOverride"
                               checked={tvQuotaEnabled}
                               onChange={() => setTvQuotaEnabled((s) => !s)}
                             />
-                            <span className="ml-2 text-gray-300">
+                            <label
+                              htmlFor="tvQuotaOverride"
+                              className="mb-0 ml-2 font-normal text-gray-300"
+                            >
                               {intl.formatMessage(messages.enableOverride)}
-                            </span>
+                            </label>
                           </div>
                           <QuotaSelector
                             isDisabled={!tvQuotaEnabled}

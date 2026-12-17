@@ -131,7 +131,9 @@ const UserEmailSettings = () => {
                 {errors.pgpKey &&
                   touched.pgpKey &&
                   typeof errors.pgpKey === 'string' && (
-                    <div className="error">{errors.pgpKey}</div>
+                    <div className="error" role="alert">
+                      {errors.pgpKey}
+                    </div>
                   )}
               </div>
             </div>

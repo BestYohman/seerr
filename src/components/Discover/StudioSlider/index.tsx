@@ -88,9 +88,9 @@ const StudioSlider = () => {
   return (
     <>
       <div className="slider-header">
-        <div className="slider-title">
+        <h2 className="slider-title">
           <span>{intl.formatMessage(messages.studios)}</span>
-        </div>
+        </h2>
       </div>
       <Slider
         sliderKey="studios"

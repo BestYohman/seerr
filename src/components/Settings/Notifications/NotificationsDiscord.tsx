@@ -242,7 +242,9 @@ const NotificationsDiscord = () => {
                 {errors.webhookUrl &&
                   touched.webhookUrl &&
                   typeof errors.webhookUrl === 'string' && (
-                    <div className="error">{errors.webhookUrl}</div>
+                    <div className="error" role="alert">
+                      {errors.webhookUrl}
+                    </div>
                   )}
               </div>
             </div>
@@ -267,7 +269,9 @@ const NotificationsDiscord = () => {
                 {errors.botUsername &&
                   touched.botUsername &&
                   typeof errors.botUsername === 'string' && (
-                    <div className="error">{errors.botUsername}</div>
+                    <div className="error" role="alert">
+                      {errors.botUsername}
+                    </div>
                   )}
               </div>
             </div>
@@ -287,7 +291,9 @@ const NotificationsDiscord = () => {
                 {errors.botAvatarUrl &&
                   touched.botAvatarUrl &&
                   typeof errors.botAvatarUrl === 'string' && (
-                    <div className="error">{errors.botAvatarUrl}</div>
+                    <div className="error" role="alert">
+                      {errors.botAvatarUrl}
+                    </div>
                   )}
               </div>
             </div>
@@ -302,7 +308,9 @@ const NotificationsDiscord = () => {
                 {errors.webhookRoleId &&
                   touched.webhookRoleId &&
                   typeof errors.webhookRoleId === 'string' && (
-                    <div className="error">{errors.webhookRoleId}</div>
+                    <div className="error" role="alert">
+                      {errors.webhookRoleId}
+                    </div>
                   )}
               </div>
             </div>
@@ -324,7 +332,9 @@ const NotificationsDiscord = () => {
                 {errors.webhookThreadId &&
                   touched.webhookThreadId &&
                   typeof errors.webhookThreadId === 'string' && (
-                    <div className="error">{errors.webhookThreadId}</div>
+                    <div className="error" role="alert">
+                      {errors.webhookThreadId}
+                    </div>
                   )}
               </div>
             </div>

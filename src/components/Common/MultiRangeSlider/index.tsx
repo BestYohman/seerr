@@ -1,6 +1,13 @@
 import Tooltip from '@app/components/Common/Tooltip';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import defineMessages from '@app/utils/defineMessages';
 import { useEffect, useRef } from 'react';
+import { useIntl } from 'react-intl';
+
+const messages = defineMessages('components.Common.MultiRangeSlider', {
+  minimum: '{label}, Minimum',
+  maximum: '{label}, Maximum',
+});
 
 type MultiRangeSliderProps = {
   min: number;
@@ -8,6 +15,8 @@ type MultiRangeSliderProps = {
   defaultMinValue?: number;
   defaultMaxValue?: number;
   subText?: string;
+  /** What the range is of */
+  label: string;
   onUpdateMin: (min: number) => void;
   onUpdateMax: (max: number) => void;
 };
@@ -18,9 +27,11 @@ const MultiRangeSlider = ({
   defaultMinValue,
   defaultMaxValue,
   subText,
+  label,
   onUpdateMin,
   onUpdateMax,
 }: MultiRangeSliderProps) => {
+  const intl = useIntl();
   const touched = useRef(false);
   const [valueMin, finalValueMin, setValueMin] = useDebouncedState(
     defaultMinValue ?? min
@@ -63,6 +74,7 @@ const MultiRangeSlider = ({
           min={min}
           max={max}
           value={valueMin}
+          aria-label={intl.formatMessage(messages.minimum, { label })}
           className={`pointer-events-none absolute h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-700 ${
             valueMin >= valueMax && valueMin !== min ? 'z-30' : 'z-10'
           }`}
@@ -82,6 +94,7 @@ const MultiRangeSlider = ({
           min={min}
           max={max}
           value={valueMax}
+          aria-label={intl.formatMessage(messages.maximum, { label })}
           step="1"
           className={`pointer-events-none absolute left-0 right-0 top-0 z-20 h-2 w-full cursor-pointer appearance-none rounded-lg bg-transparent`}
           onChange={(e) => {

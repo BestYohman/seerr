@@ -32,8 +32,6 @@ const GenreCard = ({ image, url, name, canExpand = false }: GenreCardProps) => {
           setHovered(true);
         }
       }}
-      role="link"
-      tabIndex={0}
     >
       <CachedImage
         type="tmdb"

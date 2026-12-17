@@ -23,6 +23,9 @@ export const messages = defineMessages('components.PermissionEdit', {
   requestMoviesDescription:
     'Grant permission to submit requests for non-4K movies.',
   requestTv: 'Request Series',
+  requestBooks: 'Request Audiobooks',
+  requestBooksDescription:
+    'Grant permission to submit requests for audiobooks.',
   requestTvDescription:
     'Grant permission to submit requests for non-4K series.',
   autoapprove: 'Auto-Approve',
@@ -181,6 +184,12 @@ export const PermissionEdit = ({
           name: intl.formatMessage(messages.requestTv),
           description: intl.formatMessage(messages.requestTvDescription),
           permission: Permission.REQUEST_TV,
+        },
+        {
+          id: 'request-books',
+          name: intl.formatMessage(messages.requestBooks),
+          description: intl.formatMessage(messages.requestBooksDescription),
+          permission: Permission.REQUEST_BOOK,
         },
       ],
     },

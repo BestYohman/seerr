@@ -1,9 +1,12 @@
+import Button from '@app/components/Common/Button';
 import PersonCard from '@app/components/PersonCard';
 import TitleCard from '@app/components/TitleCard';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import { Permission, useUser } from '@app/hooks/useUser';
 import useVerticalScroll from '@app/hooks/useVerticalScroll';
 import globalMessages from '@app/i18n/globalMessages';
+import { announce } from '@app/utils/announce';
+import defineMessages from '@app/utils/defineMessages';
 import { MediaStatus } from '@server/constants/media';
 import type { WatchlistItem } from '@server/interfaces/api/discoverInterfaces';
 import type {
@@ -12,7 +15,13 @@ import type {
   PersonResult,
   TvResult,
 } from '@server/models/Search';
+import { useEffect } from 'react';
 import { useIntl } from 'react-intl';
+
+const messages = defineMessages('components.Common.ListView', {
+  shown:
+    '{count, plural, one {# title} other {# titles}} shown{end, select, true {} other {, more available}}',
+});
 
 type ListViewProps = {
   items?: (TvResult | MovieResult | PersonResult | CollectionResult)[];
@@ -37,6 +46,21 @@ const ListView = ({
   const { hasPermission } = useUser();
   useVerticalScroll(onScrollBottom, !isLoading && !isEmpty && !isReachingEnd);
 
+  const count = (items?.length ?? 0) + (plexItems?.length ?? 0);
+
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+    if (isEmpty) {
+      announce(intl.formatMessage(globalMessages.noresults));
+    } else if (count > 0) {
+      announce(
+        intl.formatMessage(messages.shown, { count, end: !!isReachingEnd })
+      );
+    }
+  }, [count, isEmpty, isLoading, isReachingEnd, intl]);
+
   const blocklistVisibility = hasPermission(
     [Permission.MANAGE_BLOCKLIST, Permission.VIEW_BLOCKLIST],
     { type: 'or' }
@@ -49,7 +73,8 @@ const ListView = ({
           {intl.formatMessage(globalMessages.noresults)}
         </div>
       )}
-      <ul className="cards-vertical">
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+      <ul role="list" className="cards-vertical">
         {plexItems?.map((title, index) => {
           return (
             <li key={`${title.ratingKey}-${index}`}>
@@ -150,11 +175,18 @@ const ListView = ({
         {isLoading &&
           !isReachingEnd &&
           [...Array(20)].map((_item, i) => (
-            <li key={`placeholder-${i}`}>
+            <li key={`placeholder-${i}`} aria-hidden="true">
               <TitleCard.Placeholder canExpand />
             </li>
           ))}
       </ul>
+      {!isLoading && !isEmpty && !isReachingEnd && (
+        <div className="mt-6 flex justify-center">
+          <Button onClick={() => onScrollBottom()}>
+            <span>{intl.formatMessage(globalMessages.loadmore)}</span>
+          </Button>
+        </div>
+      )}
     </>
   );
 };

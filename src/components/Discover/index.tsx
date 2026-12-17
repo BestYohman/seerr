@@ -123,6 +123,7 @@ const Discover = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.discover)} />
+      <h1 className="sr-only">{intl.formatMessage(messages.discover)}</h1>
       {hasPermission(Permission.ADMIN) && (
         <>
           {isEditing && (
@@ -159,7 +160,9 @@ const Discover = () => {
           >
             <button
               onClick={() => setIsEditing(true)}
+              type="button"
               data-testid="discover-start-editing"
+              aria-label={intl.formatMessage(messages.customizediscover)}
               className="h-12 w-12 rounded-full border-2 border-gray-600 bg-gray-700/90 p-3 text-gray-400 shadow transition-all hover:bg-gray-700"
             >
               <PencilIcon className="h-full w-full" />

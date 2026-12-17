@@ -622,6 +622,7 @@ const AdvancedRequester = ({
             <div className="mb-2">
               <label htmlFor="tags">{intl.formatMessage(messages.tags)}</label>
               <Select<OptionType, true>
+                inputId="tags"
                 name="tags"
                 options={(serverData?.tags ?? []).map((tag) => ({
                   label: tag.label,
@@ -665,14 +666,15 @@ const AdvancedRequester = ({
           )}
         {isIgnoreQuotaVisible && (
           <div className="mb-2">
-            <label htmlFor="ignoreQuota">
+            <span className="group-label">
               {intl.formatMessage(messages.ignoreQuotaTitle)}
-            </label>
+            </span>
             <div className="flex items-center justify-between">
               <p className="text-sm text-gray-400">
                 {intl.formatMessage(messages.ignoreQuotaDescription)}
               </p>
               <SlideCheckbox
+                label={intl.formatMessage(messages.ignoreQuotaTitle)}
                 checked={ignoreQuota}
                 onClick={() => setIgnoreQuota(!ignoreQuota)}
               />

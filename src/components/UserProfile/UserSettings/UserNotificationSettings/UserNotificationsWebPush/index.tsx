@@ -346,9 +346,9 @@ const UserWebPushSettings = () => {
         }}
       </Formik>
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.managedevices)}
-        </h3>
+        </h2>
         <div className="section">
           {sortedDevices?.length ? (
             sortedDevices.map((device) => (

@@ -2,14 +2,15 @@ import Button from '@app/components/Common/Button';
 import Header from '@app/components/Common/Header';
 import ListView from '@app/components/Common/ListView';
 import PageTitle from '@app/components/Common/PageTitle';
+import FilterSlideover from '@app/components/Discover/FilterSlideover';
 import type { FilterOptions } from '@app/components/Discover/constants';
 import {
   countActiveFilters,
   prepareFilterValues,
 } from '@app/components/Discover/constants';
-import FilterSlideover from '@app/components/Discover/FilterSlideover';
 import useDiscover from '@app/hooks/useDiscover';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
+import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { BarsArrowDownIcon, FunnelIcon } from '@heroicons/react/24/solid';
@@ -81,6 +82,7 @@ const DiscoverTv = () => {
             </span>
             <select
               id="sortBy"
+              aria-label={intl.formatMessage(globalMessages.sortby)}
               name="sortBy"
               className="rounded-r-only"
               value={preparedFilters.sortBy || SortOptions.PopularityDesc}

@@ -47,6 +47,43 @@
     @apply rounded-md bg-gray-800 px-2 py-1;
   }
 
+  /* Reads out the address of a page that is still loading. useRouteFocus moves to
+     the heading of the page instead. */
+  next-route-announcer {
+    display: none;
+  }
+
+  h1:focus {
+    outline: none;
+  }
+
+  /* The focus has to be visible, also where a component removes its outline */
+  :is(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role='button'],
+    [role='checkbox'],
+    [tabindex='0']
+  ):focus-visible {
+    outline: 3px solid #a5b4fc !important;
+    outline-offset: 2px !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
   input[type='search']::-webkit-search-cancel-button {
     -webkit-appearance: none;
   }
@@ -292,7 +329,7 @@
   }
 
   label a {
-    @apply text-gray-100 transition duration-300 hover:text-white hover:underline;
+    @apply text-gray-100 underline transition duration-300 hover:text-white;
   }
 
   .label-required {
@@ -300,7 +337,7 @@
   }
 
   .label-tip {
-    @apply block font-medium text-gray-500;
+    @apply block font-medium text-gray-400;
   }
 
   button,

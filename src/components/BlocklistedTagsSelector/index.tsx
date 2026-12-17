@@ -30,6 +30,7 @@ const messages = defineMessages('components.Settings', {
   copyBlocklistedTagsTip: 'Copy blocklisted tag configuration',
   copyBlocklistedTagsEmpty: 'Nothing to copy',
   importBlocklistedTagsTip: 'Import blocklisted tag configuration',
+  clearBlocklistedTags: 'Clear Blocklisted Tags',
   clearBlocklistedTagsConfirm:
     'Are you sure you want to clear the blocklisted tags?',
   yes: 'Yes',
@@ -163,7 +164,7 @@ const ControlledKeywordSelector = ({
   return (
     <AsyncSelect
       key={`keyword-select-blocklistedTags`}
-      inputId="data"
+      inputId="blocklistedTags"
       isMulti
       className="react-select-container"
       classNamePrefix="react-select"
@@ -315,7 +316,7 @@ const BlocklistedTagImportForm = forwardRef<
           className="h-20"
         />
         {errors.length > 0 && (
-          <div className="error">
+          <div className="error" role="alert">
             {errors.map((error) => (
               <div key={error}>{error}</div>
             ))}
@@ -377,6 +378,7 @@ const VerifyClearIndicator = <
         type="button"
         onClick={openForm}
         onKeyDown={openFormKey}
+        aria-label={intl.formatMessage(messages.clearBlocklistedTags)}
         className="react-select__indicator react-select__clear-indicator css-1xc3v61-indicatorContainer cursor-pointer"
       >
         <components.CrossIcon />

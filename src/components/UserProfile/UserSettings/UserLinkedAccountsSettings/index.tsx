@@ -159,9 +159,9 @@ const UserLinkedAccountsSettings = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">
+          <h2 className="heading">
             {intl.formatMessage(messages.linkedAccounts)}
-          </h3>
+          </h2>
         </div>
         <Alert
           title={intl.formatMessage(messages.noPermissionDescription)}
@@ -184,9 +184,9 @@ const UserLinkedAccountsSettings = () => {
       />
       <div className="mb-6 flex items-end justify-between">
         <div>
-          <h3 className="heading">
+          <h2 className="heading">
             {intl.formatMessage(messages.linkedAccounts)}
-          </h3>
+          </h2>
           <h6 className="description">
             {intl.formatMessage(messages.linkedAccountsHint, {
               applicationName,

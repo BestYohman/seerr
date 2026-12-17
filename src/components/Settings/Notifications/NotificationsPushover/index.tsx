@@ -228,7 +228,9 @@ const NotificationsPushover = () => {
                 {errors.accessToken &&
                   touched.accessToken &&
                   typeof errors.accessToken === 'string' && (
-                    <div className="error">{errors.accessToken}</div>
+                    <div className="error" role="alert">
+                      {errors.accessToken}
+                    </div>
                   )}
               </div>
             </div>
@@ -258,7 +260,9 @@ const NotificationsPushover = () => {
                 {errors.userToken &&
                   touched.userToken &&
                   typeof errors.userToken === 'string' && (
-                    <div className="error">{errors.userToken}</div>
+                    <div className="error" role="alert">
+                      {errors.userToken}
+                    </div>
                   )}
               </div>
             </div>

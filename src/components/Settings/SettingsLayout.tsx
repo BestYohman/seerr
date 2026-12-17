@@ -13,6 +13,7 @@ const messages = defineMessages('components.Settings', {
   menuPlexSettings: 'Plex',
   menuJellyfinSettings: '{mediaServerName}',
   menuServices: 'Services',
+  menuBooks: 'Audiobooks',
   menuNetwork: 'Network',
   menuNotifications: 'Notifications',
   menuLogs: 'Logs',
@@ -56,6 +57,11 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
       regex: /^\/settings\/services/,
     },
     {
+      text: intl.formatMessage(messages.menuBooks),
+      route: '/settings/books',
+      regex: /^\/settings\/books/,
+    },
+    {
       text: intl.formatMessage(messages.menuNetwork),
       route: '/settings/network',
       regex: /^\/settings\/network/,
@@ -90,8 +96,12 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
   return (
     <>
       <PageTitle title={intl.formatMessage(globalMessages.settings)} />
+      <h1 className="sr-only">{intl.formatMessage(globalMessages.settings)}</h1>
       <div className="mt-6">
-        <SettingsTabs settingsRoutes={settingsRoutes} />
+        <SettingsTabs
+          settingsRoutes={settingsRoutes}
+          label={intl.formatMessage(globalMessages.settings)}
+        />
       </div>
       <div className="mt-10 text-white">{children}</div>
     </>

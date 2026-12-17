@@ -189,14 +189,16 @@ const MediaSlider = ({
     <>
       <div className="slider-header">
         {linkUrl ? (
-          <Link href={linkUrl} className="slider-title min-w-0 pr-16">
-            <span className="truncate">{title}</span>
-            <ArrowRightCircleIcon />
-          </Link>
+          <h2 className="flex min-w-0">
+            <Link href={linkUrl} className="slider-title min-w-0 pr-16">
+              <span className="truncate">{title}</span>
+              <ArrowRightCircleIcon />
+            </Link>
+          </h2>
         ) : (
-          <div className="slider-title">
+          <h2 className="slider-title">
             <span>{title}</span>
-          </div>
+          </h2>
         )}
       </div>
       <Slider

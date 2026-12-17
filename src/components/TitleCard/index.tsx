@@ -27,6 +27,7 @@ import type { MediaType } from '@server/models/Search';
 import axios from 'axios';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import type { MessageDescriptor } from 'react-intl';
 import { useIntl } from 'react-intl';
 import { mutate } from 'swr';
 
@@ -53,7 +54,20 @@ const messages = defineMessages('components.TitleCard', {
     '<strong>{title}</strong> Removed from watchlist  successfully!',
   watchlistCancel: 'watchlist for <strong>{title}</strong> canceled.',
   watchlistError: 'Something went wrong. Please try again.',
+  removeFromWatchlist: 'Remove from watchlist',
+  withYear: '{title} ({year})',
+  downloading: 'Downloading',
+  named: '{action}: {title}',
 });
+
+const statusMessages: Partial<Record<MediaStatus, MessageDescriptor>> = {
+  [MediaStatus.PENDING]: globalMessages.pending,
+  [MediaStatus.PROCESSING]: globalMessages.requested,
+  [MediaStatus.PARTIALLY_AVAILABLE]: globalMessages.partiallyavailable,
+  [MediaStatus.AVAILABLE]: globalMessages.available,
+  [MediaStatus.BLOCKLISTED]: globalMessages.blocklisted,
+  [MediaStatus.DELETED]: globalMessages.deleted,
+};
 
 const TitleCard = ({
   id,
@@ -80,6 +94,7 @@ const TitleCard = ({
     useState<boolean>(!isAddedToWatchlist);
   const [showBlocklistModal, setShowBlocklistModal] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const wasTouched = useRef(false);
 
   // Just to get the year from the date
   if (year) {
@@ -314,6 +329,33 @@ const TitleCard = ({
     type: 'or',
   });
 
+  const typeName = intl.formatMessage(
+    mediaType === 'movie'
+      ? globalMessages.movie
+      : mediaType === 'collection'
+        ? globalMessages.collection
+        : globalMessages.tvshow
+  );
+  const statusMessage = currentStatus && statusMessages[currentStatus];
+
+  // Everything a sighted user sees on the poster, which is only an image
+  const cardLabel = [
+    year ? intl.formatMessage(messages.withYear, { title, year }) : title,
+    typeName,
+    inProgress
+      ? intl.formatMessage(messages.downloading)
+      : statusMessage && intl.formatMessage(statusMessage),
+  ]
+    .filter((part) => !!part)
+    .join(', ');
+
+  // The buttons on a card are the same on every card, so they say which one
+  const labelFor = (action: MessageDescriptor) =>
+    intl.formatMessage(messages.named, {
+      action: intl.formatMessage(action),
+      title,
+    });
+
   return (
     <div
       className={canExpand ? 'w-full' : 'w-36 sm:w-36 md:w-44'}
@@ -363,14 +405,16 @@ const TitleCard = ({
           }
         }}
         onMouseLeave={() => setShowDetail(false)}
-        onClick={() => setShowDetail(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+        onFocus={(e) => {
+          if (e.target.matches(':focus-visible')) {
             setShowDetail(true);
           }
         }}
-        role="link"
-        tabIndex={0}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setShowDetail(false);
+          }
+        }}
       >
         <div className="absolute inset-0 h-full w-full overflow-hidden">
           <CachedImage
@@ -385,7 +429,94 @@ const TitleCard = ({
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             fill
           />
-          <div className="absolute left-0 right-0 flex items-center justify-between p-2">
+          <Link
+            href={
+              mediaType === 'movie'
+                ? `/movie/${id}`
+                : mediaType === 'collection'
+                  ? `/collection/${id}`
+                  : `/tv/${id}`
+            }
+            aria-label={cardLabel}
+            data-testid="title-card-link"
+            className="absolute inset-0 z-20 h-full w-full cursor-pointer overflow-hidden rounded-xl text-left"
+            onTouchStart={() => {
+              wasTouched.current = true;
+            }}
+            onClick={(e) => {
+              // With a finger there is no hovering, so the first tap shows the
+              // details and the second one opens the title
+              if (wasTouched.current && !showDetail) {
+                e.preventDefault();
+                setShowDetail(true);
+              }
+              wasTouched.current = false;
+            }}
+          >
+            <Transition
+              as={Fragment}
+              show={!image || showDetail || showRequestModal}
+              enter="transition-opacity"
+              enterFrom="opacity-0"
+              enterTo="opacity-100"
+              leave="transition-opacity"
+              leaveFrom="opacity-100"
+              leaveTo="opacity-0"
+            >
+              <div
+                className="flex h-full w-full items-end"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(45, 55, 72, 0.4) 0%, rgba(45, 55, 72, 0.9) 100%)',
+                }}
+              >
+                <div
+                  className={`px-2 text-white ${
+                    !showRequestButton ||
+                    (currentStatus &&
+                      currentStatus !== MediaStatus.UNKNOWN &&
+                      currentStatus !== MediaStatus.DELETED)
+                      ? 'pb-2'
+                      : 'pb-11'
+                  }`}
+                >
+                  {year && <div className="text-sm font-medium">{year}</div>}
+                  <div
+                    className="whitespace-normal text-xl font-bold leading-tight"
+                    style={{
+                      WebkitLineClamp: 3,
+                      display: '-webkit-box',
+                      overflow: 'hidden',
+                      WebkitBoxOrient: 'vertical',
+                      wordBreak: 'break-word',
+                    }}
+                    data-testid="title-card-title"
+                  >
+                    {title}
+                  </div>
+                  <div
+                    className="whitespace-normal text-xs"
+                    style={{
+                      WebkitLineClamp:
+                        !showRequestButton ||
+                        (currentStatus &&
+                          currentStatus !== MediaStatus.UNKNOWN &&
+                          currentStatus !== MediaStatus.DELETED)
+                          ? 5
+                          : 3,
+                      display: '-webkit-box',
+                      overflow: 'hidden',
+                      WebkitBoxOrient: 'vertical',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {summary}
+                  </div>
+                </div>
+              </div>
+            </Transition>
+          </Link>
+          <div className="pointer-events-none absolute left-0 right-0 flex items-center justify-between p-2">
             <div
               className={`pointer-events-none z-40 self-start rounded-full border shadow-md ${
                 mediaType === 'movie' || mediaType === 'collection'
@@ -393,22 +524,22 @@ const TitleCard = ({
                   : 'border-purple-600 bg-purple-600/80'
               }`}
             >
-              <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium uppercase tracking-wider text-white sm:h-5">
-                {mediaType === 'movie'
-                  ? intl.formatMessage(globalMessages.movie)
-                  : mediaType === 'collection'
-                    ? intl.formatMessage(globalMessages.collection)
-                    : intl.formatMessage(globalMessages.tvshow)}
+              <div
+                aria-hidden="true"
+                className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium uppercase tracking-wider text-white sm:h-5"
+              >
+                {typeName}
               </div>
             </div>
             {showDetail && currentStatus !== MediaStatus.BLOCKLISTED && (
-              <div className="flex flex-col gap-1">
+              <div className="pointer-events-auto flex flex-col gap-1">
                 {user?.userType !== UserType.PLEX &&
                   (toggleWatchlist ? (
                     <Button
                       buttonType={'ghost'}
                       className="z-40"
                       buttonSize={'sm'}
+                      aria-label={labelFor(messages.addToWatchList)}
                       onClick={onClickWatchlistBtn}
                     >
                       <StarIcon className={'h-3 text-amber-300'} />
@@ -417,6 +548,7 @@ const TitleCard = ({
                     <Button
                       className="z-40"
                       buttonSize={'sm'}
+                      aria-label={labelFor(messages.removeFromWatchlist)}
                       onClick={onClickDeleteWatchlistBtn}
                     >
                       <MinusCircleIcon className={'h-3'} />
@@ -431,6 +563,7 @@ const TitleCard = ({
                       buttonType={'ghost'}
                       className="z-40"
                       buttonSize={'sm'}
+                      aria-label={labelFor(globalMessages.addToBlocklist)}
                       onClick={() => setShowBlocklistModal(true)}
                     >
                       <EyeSlashIcon className={'h-3'} />
@@ -448,8 +581,9 @@ const TitleCard = ({
                 >
                   <Button
                     buttonType={'ghost'}
-                    className="z-40"
+                    className="pointer-events-auto z-40"
                     buttonSize={'sm'}
+                    aria-label={labelFor(globalMessages.removefromBlocklist)}
                     onClick={() => onClickShowBlocklistBtn()}
                   >
                     <EyeIcon className={'h-3'} />
@@ -493,69 +627,7 @@ const TitleCard = ({
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
           >
-            <div className="absolute inset-0 overflow-hidden rounded-xl">
-              <Link
-                href={
-                  mediaType === 'movie'
-                    ? `/movie/${id}`
-                    : mediaType === 'collection'
-                      ? `/collection/${id}`
-                      : `/tv/${id}`
-                }
-                className="absolute inset-0 h-full w-full cursor-pointer overflow-hidden text-left"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(45, 55, 72, 0.4) 0%, rgba(45, 55, 72, 0.9) 100%)',
-                }}
-              >
-                <div className="flex h-full w-full items-end">
-                  <div
-                    className={`px-2 text-white ${
-                      !showRequestButton ||
-                      (currentStatus &&
-                        currentStatus !== MediaStatus.UNKNOWN &&
-                        currentStatus !== MediaStatus.DELETED)
-                        ? 'pb-2'
-                        : 'pb-11'
-                    }`}
-                  >
-                    {year && <div className="text-sm font-medium">{year}</div>}
-
-                    <h1
-                      className="whitespace-normal text-xl font-bold leading-tight"
-                      style={{
-                        WebkitLineClamp: 3,
-                        display: '-webkit-box',
-                        overflow: 'hidden',
-                        WebkitBoxOrient: 'vertical',
-                        wordBreak: 'break-word',
-                      }}
-                      data-testid="title-card-title"
-                    >
-                      {title}
-                    </h1>
-                    <div
-                      className="whitespace-normal text-xs"
-                      style={{
-                        WebkitLineClamp:
-                          !showRequestButton ||
-                          (currentStatus &&
-                            currentStatus !== MediaStatus.UNKNOWN &&
-                            currentStatus !== MediaStatus.DELETED)
-                            ? 5
-                            : 3,
-                        display: '-webkit-box',
-                        overflow: 'hidden',
-                        WebkitBoxOrient: 'vertical',
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {summary}
-                    </div>
-                  </div>
-                </div>
-              </Link>
-
+            <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-xl">
               <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2 py-2">
                 {showRequestButton &&
                   (!currentStatus ||
@@ -568,7 +640,8 @@ const TitleCard = ({
                         e.preventDefault();
                         setShowRequestModal(true);
                       }}
-                      className="h-7 w-full"
+                      className="pointer-events-auto h-7 w-full"
+                      aria-label={labelFor(globalMessages.request)}
                     >
                       <ArrowDownTrayIcon />
                       <span>{intl.formatMessage(globalMessages.request)}</span>

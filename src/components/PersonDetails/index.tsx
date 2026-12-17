@@ -142,6 +142,7 @@ const PersonDetails = () => {
       </span>
       <select
         id="mediaType"
+        aria-label={intl.formatMessage(globalMessages.mediatype)}
         name="mediaType"
         onChange={(e) => {
           setCurrentMediaType(e.target.value as MediaType);
@@ -161,9 +162,9 @@ const PersonDetails = () => {
   const cast = (sortedCast ?? []).length > 0 && (
     <>
       <div className="slider-header">
-        <div className="slider-title">
+        <h2 className="slider-title">
           <span>{intl.formatMessage(messages.appearsin)}</span>
-        </div>
+        </h2>
       </div>
       <ul className="cards-vertical">
         {sortedCast?.map((media, index) => {
@@ -202,9 +203,9 @@ const PersonDetails = () => {
   const crew = (sortedCrew ?? []).length > 0 && (
     <>
       <div className="slider-header">
-        <div className="slider-title">
+        <h2 className="slider-title">
           <span>{intl.formatMessage(messages.crewmember)}</span>
-        </div>
+        </h2>
       </div>
       <ul className="cards-vertical">
         {sortedCrew?.map((media, index) => {
@@ -305,12 +306,12 @@ const PersonDetails = () => {
           <div className="lg:hidden">{mediaTypePicker}</div>
           {data.biography && (
             <div className="relative text-left">
-              {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events */}
+              {/* What is shown can be cut short, what is read never is */}
+              <p className="sr-only">{data.biography}</p>
               <div
                 className="group outline-none ring-0"
                 onClick={() => setShowBio((show) => !show)}
-                role="button"
-                tabIndex={-1}
+                aria-hidden="true"
               >
                 <TruncateMarkup
                   lines={showBio ? 200 : 6}

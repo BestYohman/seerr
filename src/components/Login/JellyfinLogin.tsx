@@ -128,16 +128,18 @@ const JellyfinLogin = ({ revalidate, serverType }: JellyfinLoginProps) => {
             <>
               <Form data-form-type="login">
                 <div>
-                  <h2 className="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200">
+                  <h1 className="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200">
                     {intl.formatMessage(messages.loginwithapp, {
                       appName: mediaServerFormatValues.mediaServerName,
                     })}
-                  </h2>
+                  </h1>
 
                   <div className="mb-4 mt-1">
                     <div className="form-input-field">
                       <Field
                         id="username"
+                        aria-label={intl.formatMessage(messages.username)}
+                        aria-invalid={!!errors.username && !!touched.username}
                         name="username"
                         type="text"
                         placeholder={intl.formatMessage(messages.username)}
@@ -154,7 +156,9 @@ const JellyfinLogin = ({ revalidate, serverType }: JellyfinLoginProps) => {
                       </div>
                     )}
                     {errors.username && touched.username && (
-                      <div className="error">{errors.username}</div>
+                      <div className="error" role="alert">
+                        {errors.username}
+                      </div>
                     )}
                   </div>
 
@@ -163,6 +167,8 @@ const JellyfinLogin = ({ revalidate, serverType }: JellyfinLoginProps) => {
                       <SensitiveInput
                         as="field"
                         id="password"
+                        aria-label={intl.formatMessage(messages.password)}
+                        aria-invalid={!!errors.password && !!touched.password}
                         name="password"
                         type="password"
                         autoComplete="current-password"
@@ -175,7 +181,9 @@ const JellyfinLogin = ({ revalidate, serverType }: JellyfinLoginProps) => {
                     </div>
                     <div className="flex">
                       {errors.password && touched.password && (
-                        <div className="error">{errors.password}</div>
+                        <div className="error" role="alert">
+                          {errors.password}
+                        </div>
                       )}
                       <div className="flex-grow" />
                       {baseUrl && (

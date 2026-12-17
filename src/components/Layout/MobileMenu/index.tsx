@@ -1,9 +1,12 @@
 import Badge from '@app/components/Common/Badge';
 import { menuMessages } from '@app/components/Layout/Sidebar';
 import useClickOutside from '@app/hooks/useClickOutside';
+import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
+import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import {
+  BookOpenIcon,
   ClockIcon,
   CogIcon,
   EllipsisHorizontalIcon,
@@ -15,6 +18,7 @@ import {
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import {
+  BookOpenIcon as FilledBookOpenIcon,
   ClockIcon as FilledClockIcon,
   CogIcon as FilledCogIcon,
   ExclamationTriangleIcon as FilledExclamationTriangleIcon,
@@ -30,6 +34,12 @@ import { useRouter } from 'next/router';
 import { cloneElement, useEffect, useRef, useState, type JSX } from 'react';
 import { useIntl } from 'react-intl';
 
+const messages = defineMessages('components.Layout.MobileMenu', {
+  menu: 'Menu',
+  moreoptions: 'More',
+  waiting: '{count} waiting',
+});
+
 interface MobileMenuProps {
   pendingRequestsCount: number;
   openIssuesCount: number;
@@ -41,7 +51,7 @@ interface MenuLink {
   href: string;
   svgIcon: JSX.Element;
   svgIconSelected: JSX.Element;
-  content: React.ReactNode;
+  content: string;
   activeRegExp: RegExp;
   as?: string;
   requiredPermission?: Permission | Permission[];
@@ -59,6 +69,7 @@ const MobileMenu = ({
   const intl = useIntl();
   const [isOpen, setIsOpen] = useState(false);
   const { hasPermission } = useUser();
+  const { currentSettings } = useSettings();
   const router = useRouter();
   useClickOutside(ref, () => {
     setTimeout(() => {
@@ -92,6 +103,17 @@ const MobileMenu = ({
       svgIconSelected: <FilledTvIcon className="h-6 w-6" />,
       activeRegExp: /^\/discover\/tv$/,
     },
+    ...(currentSettings.booksEnabled
+      ? [
+          {
+            href: '/books',
+            content: intl.formatMessage(menuMessages.books),
+            svgIcon: <BookOpenIcon className="h-6 w-6" />,
+            svgIconSelected: <FilledBookOpenIcon className="h-6 w-6" />,
+            activeRegExp: /^\/books?(\/|$)/,
+          },
+        ]
+      : []),
     {
       href: '/requests',
       content: intl.formatMessage(menuMessages.requests),
@@ -168,7 +190,10 @@ const MobileMenu = ({
   ]);
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50">
+    <nav
+      className="fixed bottom-0 left-0 right-0 z-50"
+      aria-label={intl.formatMessage(messages.menu)}
+    >
       <Transition
         show={isOpen}
         as="div"
@@ -196,8 +221,7 @@ const MobileMenu = ({
                 }
               }}
               onClick={() => setIsOpen(false)}
-              role="button"
-              tabIndex={0}
+              aria-current={isActive ? 'page' : undefined}
             >
               {cloneElement(isActive ? link.svgIconSelected : link.svgIcon, {
                 className: 'h-5 w-5',
@@ -239,6 +263,21 @@ const MobileMenu = ({
                   className={`relative flex flex-col items-center space-y-1 ${
                     isActive ? 'text-indigo-500' : ''
                   }`}
+                  aria-current={
+                    router.pathname.match(link.activeRegExp)
+                      ? 'page'
+                      : undefined
+                  }
+                  aria-label={
+                    link.href === '/requests' &&
+                    pendingRequestsCount > 0 &&
+                    hasPermission(Permission.MANAGE_REQUESTS)
+                      ? `${link.content}, ${intl.formatMessage(
+                          messages.waiting,
+                          { count: pendingRequestsCount }
+                        )}`
+                      : link.content
+                  }
                 >
                   {cloneElement(
                     isActive ? link.svgIconSelected : link.svgIcon,
@@ -273,6 +312,8 @@ const MobileMenu = ({
               className={`flex flex-col items-center space-y-1 ${
                 isOpen ? 'text-indigo-500' : ''
               }`}
+              aria-label={intl.formatMessage(messages.moreoptions)}
+              aria-expanded={isOpen}
               onClick={() => toggle()}
             >
               {isOpen ? (
@@ -284,7 +325,7 @@ const MobileMenu = ({
           )}
         </div>
       </div>
-    </div>
+    </nav>
   );
 };
 

@@ -30,6 +30,9 @@ const messages = defineMessages('components.Discover.DiscoverSliderEdit', {
   deletesuccess: 'Sucessfully deleted slider.',
   deletefail: 'Failed to delete slider.',
   remove: 'Remove',
+  enablelabel: 'Show {title}',
+  moveup: 'Move {title} Up',
+  movedown: 'Move {title} Down',
   enable: 'Toggle Visibility',
 });
 
@@ -292,6 +295,10 @@ const DiscoverSliderEdit = ({
                 onPositionUpdate(Number(slider.id), Position.Above, true)
               }
               disabled={disableUpButton}
+              type="button"
+              aria-label={intl.formatMessage(messages.moveup, {
+                title: getSliderTitle(slider),
+              })}
             >
               <ChevronUpIcon className="h-7 w-7 md:h-6 md:w-6" />
             </button>
@@ -301,6 +308,10 @@ const DiscoverSliderEdit = ({
                 onPositionUpdate(Number(slider.id), Position.Below, true)
               }
               disabled={disableDownButton}
+              type="button"
+              aria-label={intl.formatMessage(messages.movedown, {
+                title: getSliderTitle(slider),
+              })}
             >
               <ChevronDownIcon className="h-7 w-7 md:h-6 md:w-6" />
             </button>
@@ -309,6 +320,9 @@ const DiscoverSliderEdit = ({
             <Tooltip content={intl.formatMessage(messages.enable)}>
               <div>
                 <SlideCheckbox
+                  label={intl.formatMessage(messages.enablelabel, {
+                    title: getSliderTitle(slider),
+                  })}
                   onClick={() => {
                     onEnable();
                   }}

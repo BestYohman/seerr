@@ -32,6 +32,7 @@ const messages = defineMessages('components.Layout.UserDropdown', {
   settings: 'Settings',
   requests: 'Requests',
   signout: 'Sign Out',
+  usermenu: 'Your Account, {name}',
 });
 
 const ForwardedLink = forwardRef<
@@ -97,6 +98,9 @@ const UserDropdown = () => {
         <MenuButton
           className="flex max-w-xs items-center rounded-full text-sm ring-1 ring-gray-700 hover:ring-gray-500 focus:outline-none focus:ring-gray-500"
           data-testid="user-menu"
+          aria-label={intl.formatMessage(messages.usermenu, {
+            name: user?.displayName ?? '',
+          })}
         >
           <CachedImage
             type="avatar"

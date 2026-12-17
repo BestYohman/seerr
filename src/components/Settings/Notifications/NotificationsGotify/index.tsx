@@ -213,7 +213,9 @@ const NotificationsGotify = () => {
                 {errors.url &&
                   touched.url &&
                   typeof errors.url === 'string' && (
-                    <div className="error">{errors.url}</div>
+                    <div className="error" role="alert">
+                      {errors.url}
+                    </div>
                   )}
               </div>
             </div>
@@ -229,7 +231,9 @@ const NotificationsGotify = () => {
                 {errors.token &&
                   touched.token &&
                   typeof errors.token === 'string' && (
-                    <div className="error">{errors.token}</div>
+                    <div className="error" role="alert">
+                      {errors.token}
+                    </div>
                   )}
               </div>
             </div>
@@ -253,7 +257,9 @@ const NotificationsGotify = () => {
                 {errors.priority &&
                   touched.priority &&
                   typeof errors.priority === 'string' && (
-                    <div className="error">{errors.priority}</div>
+                    <div className="error" role="alert">
+                      {errors.priority}
+                    </div>
                   )}
               </div>
             </div>

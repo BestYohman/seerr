@@ -306,7 +306,9 @@ const CreateIssueModal = ({
               {errors.message &&
                 touched.message &&
                 typeof errors.message === 'string' && (
-                  <div className="error">{errors.message}</div>
+                  <div className="error" role="alert">
+                    {errors.message}
+                  </div>
                 )}
             </div>
           </Modal>

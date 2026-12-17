@@ -80,6 +80,7 @@ const MetadataSelector = ({
           }
         }}
         placeholder={intl.formatMessage(messages.selectMetdataProvider)}
+        aria-label={intl.formatMessage(messages.selectMetdataProvider)}
         styles={customStyles}
         formatOptionLabel={formatOptionLabel}
       />

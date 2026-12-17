@@ -299,7 +299,9 @@ const OverrideRuleModal = ({
                     {errors.rootFolder &&
                       touched.rootFolder &&
                       typeof errors.rootFolder === 'string' && (
-                        <div className="error">{errors.rootFolder}</div>
+                        <div className="error" role="alert">
+                          {errors.rootFolder}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -330,7 +332,9 @@ const OverrideRuleModal = ({
                     {errors.users &&
                       touched.users &&
                       typeof errors.users === 'string' && (
-                        <div className="error">{errors.users}</div>
+                        <div className="error" role="alert">
+                          {errors.users}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -362,7 +366,9 @@ const OverrideRuleModal = ({
                     {errors.genre &&
                       touched.genre &&
                       typeof errors.genre === 'string' && (
-                        <div className="error">{errors.genre}</div>
+                        <div className="error" role="alert">
+                          {errors.genre}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -384,7 +390,9 @@ const OverrideRuleModal = ({
                     {errors.language &&
                       touched.language &&
                       typeof errors.language === 'string' && (
-                        <div className="error">{errors.language}</div>
+                        <div className="error" role="alert">
+                          {errors.language}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -409,7 +417,9 @@ const OverrideRuleModal = ({
                     {errors.keywords &&
                       touched.keywords &&
                       typeof errors.keywords === 'string' && (
-                        <div className="error">{errors.keywords}</div>
+                        <div className="error" role="alert">
+                          {errors.keywords}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -448,7 +458,9 @@ const OverrideRuleModal = ({
                     {errors.rootFolder &&
                       touched.rootFolder &&
                       typeof errors.rootFolder === 'string' && (
-                        <div className="error">{errors.rootFolder}</div>
+                        <div className="error" role="alert">
+                          {errors.rootFolder}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -481,7 +493,9 @@ const OverrideRuleModal = ({
                     {errors.profileId &&
                       touched.profileId &&
                       typeof errors.profileId === 'string' && (
-                        <div className="error">{errors.profileId}</div>
+                        <div className="error" role="alert">
+                          {errors.profileId}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -491,6 +505,7 @@ const OverrideRuleModal = ({
                   </label>
                   <div className="form-input-area">
                     <Select<OptionType, true>
+                      inputId="tags"
                       options={testResponse.tags.map((tag) => ({
                         label: tag.label,
                         value: tag.id,

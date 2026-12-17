@@ -328,7 +328,9 @@ const NotificationsEmail = () => {
                 {errors.emailFrom &&
                   touched.emailFrom &&
                   typeof errors.emailFrom === 'string' && (
-                    <div className="error">{errors.emailFrom}</div>
+                    <div className="error" role="alert">
+                      {errors.emailFrom}
+                    </div>
                   )}
               </div>
             </div>
@@ -354,7 +356,9 @@ const NotificationsEmail = () => {
                 {errors.smtpHost &&
                   touched.smtpHost &&
                   typeof errors.smtpHost === 'string' && (
-                    <div className="error">{errors.smtpHost}</div>
+                    <div className="error" role="alert">
+                      {errors.smtpHost}
+                    </div>
                   )}
               </div>
             </div>
@@ -379,7 +383,9 @@ const NotificationsEmail = () => {
                 {errors.smtpPort &&
                   touched.smtpPort &&
                   typeof errors.smtpPort === 'string' && (
-                    <div className="error">{errors.smtpPort}</div>
+                    <div className="error" role="alert">
+                      {errors.smtpPort}
+                    </div>
                   )}
               </div>
             </div>
@@ -482,7 +488,9 @@ const NotificationsEmail = () => {
                 {errors.pgpPrivateKey &&
                   touched.pgpPrivateKey &&
                   typeof errors.pgpPrivateKey === 'string' && (
-                    <div className="error">{errors.pgpPrivateKey}</div>
+                    <div className="error" role="alert">
+                      {errors.pgpPrivateKey}
+                    </div>
                   )}
               </div>
             </div>
@@ -514,7 +522,9 @@ const NotificationsEmail = () => {
                 {errors.pgpPassword &&
                   touched.pgpPassword &&
                   typeof errors.pgpPassword === 'string' && (
-                    <div className="error">{errors.pgpPassword}</div>
+                    <div className="error" role="alert">
+                      {errors.pgpPassword}
+                    </div>
                   )}
               </div>
             </div>

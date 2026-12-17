@@ -1,8 +1,15 @@
 import { useUser } from '@app/hooks/useUser';
+import defineMessages from '@app/utils/defineMessages';
 import type { Permission } from '@server/lib/permissions';
 import { hasPermission } from '@server/lib/permissions';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { useId } from 'react';
+import { useIntl } from 'react-intl';
+
+const messages = defineMessages('components.Common.SettingsTabs', {
+  sections: 'Sections',
+});
 
 export interface SettingsRoute {
   text: string;
@@ -43,15 +50,16 @@ const SettingsLink = ({
 
   let linkClasses =
     'px-1 py-4 ml-8 text-sm font-medium leading-5 transition duration-300 border-b-2 border-transparent whitespace-nowrap first:ml-0';
-  let activeLinkColor = 'text-indigo-500 border-indigo-600';
+  let activeLinkColor = 'text-indigo-400 border-indigo-500';
   let inactiveLinkColor =
-    'text-gray-500 border-transparent hover:text-gray-300 hover:border-gray-400 focus:text-gray-300 focus:border-gray-400';
+    'text-gray-400 border-transparent hover:text-gray-300 hover:border-gray-400 focus:text-gray-300 focus:border-gray-400';
 
   if (tabType === 'button') {
     linkClasses =
       'px-3 py-2 text-sm font-medium transition duration-300 rounded-md whitespace-nowrap mx-2 my-1';
-    activeLinkColor = 'bg-indigo-700';
-    inactiveLinkColor = 'bg-gray-800 hover:bg-gray-700 focus:bg-gray-700';
+    activeLinkColor = 'bg-indigo-700 text-white';
+    inactiveLinkColor =
+      'bg-gray-800 text-white hover:bg-gray-700 focus:bg-gray-700';
   }
 
   return (
@@ -60,7 +68,7 @@ const SettingsLink = ({
       className={`${linkClasses} ${
         currentPath.match(regex) ? activeLinkColor : inactiveLinkColor
       }`}
-      aria-current="page"
+      aria-current={currentPath.match(regex) ? 'page' : undefined}
     >
       {children}
     </Link>
@@ -70,32 +78,34 @@ const SettingsLink = ({
 const SettingsTabs = ({
   tabType = 'default',
   settingsRoutes,
+  label,
 }: {
   tabType?: 'default' | 'button';
+  /** What these sections are, for screen readers */
+  label?: string;
   settingsRoutes: SettingsRoute[];
 }) => {
   const router = useRouter();
   const { user: currentUser } = useUser();
+  const intl = useIntl();
+  const id = useId();
+  const name = label ?? intl.formatMessage(messages.sections);
 
   return (
     <>
       <div className="sm:hidden">
-        <label htmlFor="tabs" className="sr-only">
-          Select a Tab
+        <label htmlFor={id} className="sr-only">
+          {name}
         </label>
         <select
-          id="tabs"
+          id={id}
           onChange={(e) => {
-            router.push(e.target.value);
-          }}
-          onBlur={(e) => {
             router.push(e.target.value);
           }}
           defaultValue={
             settingsRoutes.find((route) => !!router.pathname.match(route.regex))
               ?.route
           }
-          aria-label="Selected Tab"
         >
           {settingsRoutes
             .filter(
@@ -126,7 +136,7 @@ const SettingsTabs = ({
       </div>
       {tabType === 'button' ? (
         <div className="hidden sm:block">
-          <nav className="-mx-2 -my-1 flex flex-wrap" aria-label="Tabs">
+          <nav className="-mx-2 -my-1 flex flex-wrap" aria-label={name}>
             {settingsRoutes.map((route, index) => (
               <SettingsLink
                 tabType={tabType}
@@ -143,7 +153,11 @@ const SettingsTabs = ({
         </div>
       ) : (
         <div className="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block">
-          <nav className="flex" data-testid="settings-nav-desktop">
+          <nav
+            className="flex"
+            aria-label={name}
+            data-testid="settings-nav-desktop"
+          >
             {settingsRoutes
               .filter(
                 (route) =>

@@ -53,8 +53,6 @@ const VersionStatus = ({ onClick }: VersionStatusProps) => {
           onClick();
         }
       }}
-      role="button"
-      tabIndex={0}
       className={`mx-2 flex items-center rounded-lg p-2 text-xs ring-1 ring-gray-700 transition duration-300 ${
         data.updateAvailable
           ? 'bg-yellow-500 text-white hover:bg-yellow-400'

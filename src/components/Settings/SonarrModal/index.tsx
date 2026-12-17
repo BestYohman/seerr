@@ -432,7 +432,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.name &&
                       touched.name &&
                       typeof errors.name === 'string' && (
-                        <div className="error">{errors.name}</div>
+                        <div className="error" role="alert">
+                          {errors.name}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -461,7 +463,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.hostname &&
                       touched.hostname &&
                       typeof errors.hostname === 'string' && (
-                        <div className="error">{errors.hostname}</div>
+                        <div className="error" role="alert">
+                          {errors.hostname}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -485,7 +489,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.port &&
                       touched.port &&
                       typeof errors.port === 'string' && (
-                        <div className="error">{errors.port}</div>
+                        <div className="error" role="alert">
+                          {errors.port}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -528,7 +534,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.apiKey &&
                       touched.apiKey &&
                       typeof errors.apiKey === 'string' && (
-                        <div className="error">{errors.apiKey}</div>
+                        <div className="error" role="alert">
+                          {errors.apiKey}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -555,7 +563,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.baseUrl &&
                       touched.baseUrl &&
                       typeof errors.baseUrl === 'string' && (
-                        <div className="error">{errors.baseUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.baseUrl}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -577,7 +587,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     </div>
                   </div>
                   {errors.seriesType && touched.seriesType && (
-                    <div className="error">{errors.seriesType}</div>
+                    <div className="error" role="alert">
+                      {errors.seriesType}
+                    </div>
                   )}
                 </div>
                 <div className="form-row">
@@ -625,7 +637,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.activeProfileId &&
                       touched.activeProfileId &&
                       typeof errors.activeProfileId === 'string' && (
-                        <div className="error">{errors.activeProfileId}</div>
+                        <div className="error" role="alert">
+                          {errors.activeProfileId}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -665,7 +679,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.rootFolder &&
                       touched.rootFolder &&
                       typeof errors.rootFolder === 'string' && (
-                        <div className="error">{errors.rootFolder}</div>
+                        <div className="error" role="alert">
+                          {errors.rootFolder}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -712,7 +728,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                       </div>
                       {errors.activeLanguageProfileId &&
                         touched.activeLanguageProfileId && (
-                          <div className="error">
+                          <div className="error" role="alert">
                             {errors.activeLanguageProfileId}
                           </div>
                         )}
@@ -725,6 +741,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                   </label>
                   <div className="form-input-area">
                     <Select<OptionType, true>
+                      inputId="tags"
                       options={
                         isValidated
                           ? testResponse.tags.map((tag) => ({
@@ -797,7 +814,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     </div>
                   </div>
                   {errors.animeSeriesType && touched.animeSeriesType && (
-                    <div className="error">{errors.animeSeriesType}</div>
+                    <div className="error" role="alert">
+                      {errors.animeSeriesType}
+                    </div>
                   )}
                 </div>
                 <div className="form-row">
@@ -843,7 +862,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     </div>
                     {errors.activeAnimeProfileId &&
                       touched.activeAnimeProfileId && (
-                        <div className="error">
+                        <div className="error" role="alert">
                           {errors.activeAnimeProfileId}
                         </div>
                       )}
@@ -883,7 +902,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     </div>
                     {errors.activeAnimeRootFolder &&
                       touched.activeAnimeRootFolder && (
-                        <div className="error">{errors.rootFolder}</div>
+                        <div className="error" role="alert">
+                          {errors.rootFolder}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -929,7 +950,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                       </div>
                       {errors.activeAnimeLanguageProfileId &&
                         touched.activeAnimeLanguageProfileId && (
-                          <div className="error">
+                          <div className="error" role="alert">
                             {errors.activeAnimeLanguageProfileId}
                           </div>
                         )}
@@ -937,11 +958,12 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                   </div>
                 )}
                 <div className="form-row">
-                  <label htmlFor="tags" className="text-label">
+                  <label htmlFor="animeTags" className="text-label">
                     {intl.formatMessage(messages.animeTags)}
                   </label>
                   <div className="form-input-area">
                     <Select<OptionType, true>
+                      inputId="animeTags"
                       options={
                         isValidated
                           ? testResponse.tags.map((tag) => ({
@@ -1032,7 +1054,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     </div>
                   </div>
                   {errors.monitorNewItems && touched.monitorNewItems && (
-                    <div className="error">{errors.monitorNewItems}</div>
+                    <div className="error" role="alert">
+                      {errors.monitorNewItems}
+                    </div>
                   )}
                 </div>
                 <div className="form-row">
@@ -1054,7 +1078,9 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                     {errors.externalUrl &&
                       touched.externalUrl &&
                       typeof errors.externalUrl === 'string' && (
-                        <div className="error">{errors.externalUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.externalUrl}
+                        </div>
                       )}
                   </div>
                 </div>

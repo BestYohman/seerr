@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, it, mock } from 'node:test';
+import {
+  after,
+  afterEach,
+  before,
+  beforeEach,
+  describe,
+  it,
+  mock,
+} from 'node:test';
 
 import type { AudiobookshelfItem } from '@server/api/audiobookshelf';
 import type { ListenarrCatalogBook } from '@server/api/listenarr';
@@ -9,6 +17,7 @@ import { Book } from '@server/entity/Book';
 import { BookRequest } from '@server/entity/BookRequest';
 import { User } from '@server/entity/User';
 import bookLibrary from '@server/lib/books/library';
+import { allSent } from '@server/lib/books/requests';
 import bookSync from '@server/lib/books/sync';
 import notificationManager, { Notification } from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
@@ -94,6 +103,9 @@ after(() => {
   listenarr.stop();
   audiobookshelf.stop();
 });
+
+// the next test starts with another database
+afterEach(allSent);
 
 setupTestDb();
 

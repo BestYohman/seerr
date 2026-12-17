@@ -171,7 +171,7 @@ const UserPushoverSettings = () => {
                 </div>
                 {errors.pushoverApplicationToken &&
                   touched.pushoverApplicationToken && (
-                    <div className="error">
+                    <div className="error" role="alert">
                       {errors.pushoverApplicationToken}
                     </div>
                   )}
@@ -206,7 +206,9 @@ const UserPushoverSettings = () => {
                 {errors.pushoverUserKey &&
                   touched.pushoverUserKey &&
                   typeof errors.pushoverUserKey === 'string' && (
-                    <div className="error">{errors.pushoverUserKey}</div>
+                    <div className="error" role="alert">
+                      {errors.pushoverUserKey}
+                    </div>
                   )}
               </div>
             </div>

@@ -120,9 +120,9 @@ const SettingsNetwork = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.networksettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.networksettingsDescription)}
         </p>
@@ -328,7 +328,7 @@ const SettingsNetwork = () => {
                         {errors.dnsCacheForceMinTtl &&
                           touched.dnsCacheForceMinTtl &&
                           typeof errors.dnsCacheForceMinTtl === 'string' && (
-                            <div className="error">
+                            <div className="error" role="alert">
                               {errors.dnsCacheForceMinTtl}
                             </div>
                           )}
@@ -352,7 +352,7 @@ const SettingsNetwork = () => {
                         {errors.dnsCacheForceMaxTtl &&
                           touched.dnsCacheForceMaxTtl &&
                           typeof errors.dnsCacheForceMaxTtl === 'string' && (
-                            <div className="error">
+                            <div className="error" role="alert">
                               {errors.dnsCacheForceMaxTtl}
                             </div>
                           )}
@@ -382,7 +382,9 @@ const SettingsNetwork = () => {
                   {errors.apiRequestTimeout &&
                     touched.apiRequestTimeout &&
                     typeof errors.apiRequestTimeout === 'string' && (
-                      <div className="error">{errors.apiRequestTimeout}</div>
+                      <div className="error" role="alert">
+                        {errors.apiRequestTimeout}
+                      </div>
                     )}
                 </div>
                 <div className="form-row">
@@ -428,7 +430,7 @@ const SettingsNetwork = () => {
                           {errors.proxyHostname &&
                             touched.proxyHostname &&
                             typeof errors.proxyHostname === 'string' && (
-                              <div className="error">
+                              <div className="error" role="alert">
                                 {errors.proxyHostname}
                               </div>
                             )}
@@ -449,7 +451,9 @@ const SettingsNetwork = () => {
                           {errors.proxyPort &&
                             touched.proxyPort &&
                             typeof errors.proxyPort === 'string' && (
-                              <div className="error">{errors.proxyPort}</div>
+                              <div className="error" role="alert">
+                                {errors.proxyPort}
+                              </div>
                             )}
                         </div>
                       </div>
@@ -483,7 +487,9 @@ const SettingsNetwork = () => {
                           {errors.proxyUser &&
                             touched.proxyUser &&
                             typeof errors.proxyUser === 'string' && (
-                              <div className="error">{errors.proxyUser}</div>
+                              <div className="error" role="alert">
+                                {errors.proxyUser}
+                              </div>
                             )}
                         </div>
                       </div>
@@ -505,7 +511,7 @@ const SettingsNetwork = () => {
                           {errors.proxyPassword &&
                             touched.proxyPassword &&
                             typeof errors.proxyPassword === 'string' && (
-                              <div className="error">
+                              <div className="error" role="alert">
                                 {errors.proxyPassword}
                               </div>
                             )}
@@ -532,7 +538,7 @@ const SettingsNetwork = () => {
                           {errors.proxyBypassFilter &&
                             touched.proxyBypassFilter &&
                             typeof errors.proxyBypassFilter === 'string' && (
-                              <div className="error">
+                              <div className="error" role="alert">
                                 {errors.proxyBypassFilter}
                               </div>
                             )}

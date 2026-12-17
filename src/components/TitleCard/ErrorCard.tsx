@@ -83,7 +83,7 @@ const ErrorCard = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
 
           <div className="flex h-full w-full items-end">
             <div className="px-2 pb-11 text-white">
-              <h1
+              <div
                 className="whitespace-normal text-xl font-bold leading-tight"
                 style={{
                   WebkitLineClamp: 3,
@@ -101,7 +101,7 @@ const ErrorCard = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
                       : globalMessages.tvshow
                   ),
                 })}
-              </h1>
+              </div>
               <div
                 className="whitespace-normal text-xs"
                 style={{

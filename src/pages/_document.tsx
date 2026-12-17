@@ -14,7 +14,7 @@ class MyDocument extends Document {
 
   render(): JSX.Element {
     return (
-      <Html>
+      <Html lang={this.props.locale ?? 'en'}>
         <Head />
         <body>
           <Main />

@@ -169,6 +169,7 @@ const ServerInstance = ({
           target="_blank"
           rel="noopener noreferrer"
           className="opacity-50 hover:opacity-100"
+          aria-label={name}
         >
           {isSonarr ? (
             <SonarrLogo className="h-10 w-10 flex-shrink-0" />
@@ -267,9 +268,9 @@ const SettingsServices = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.radarrsettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.serviceSettingsDescription, {
             serverType: 'Radarr',
@@ -412,9 +413,9 @@ const SettingsServices = () => {
         )}
       </div>
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.sonarrsettings)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.serviceSettingsDescription, {
             serverType: 'Sonarr',
@@ -500,9 +501,9 @@ const SettingsServices = () => {
         )}
       </div>
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.overrideRules)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.overrideRulesDescription, {
             serverType: 'Sonarr',

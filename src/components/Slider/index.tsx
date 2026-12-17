@@ -29,7 +29,7 @@ const Slider = ({
   placeholder = <TitleCard.Placeholder />,
 }: SliderProps) => {
   const intl = useIntl();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLUListElement>(null);
   const [scrollPos, setScrollPos] = useState({ isStart: true, isEnd: false });
 
   const handleScroll = useCallback(() => {
@@ -150,6 +150,7 @@ const Slider = ({
           className={`${
             scrollPos.isStart ? 'text-gray-800' : 'hover:text-white'
           }`}
+          aria-label={intl.formatMessage(globalMessages.previous)}
           onClick={() => slide(Direction.LEFT)}
           disabled={scrollPos.isStart}
           type="button"
@@ -160,6 +161,7 @@ const Slider = ({
           className={`${
             scrollPos.isEnd ? 'text-gray-800' : 'hover:text-white'
           }`}
+          aria-label={intl.formatMessage(globalMessages.next)}
           onClick={() => slide(Direction.RIGHT)}
           disabled={scrollPos.isEnd}
           type="button"
@@ -167,36 +169,39 @@ const Slider = ({
           <ChevronRightIcon className="h-6 w-6" />
         </button>
       </div>
-      <div
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+      <ul
+        role="list"
         className="hide-scrollbar relative -my-2 -ml-4 -mr-4 overflow-y-auto overflow-x-scroll overscroll-x-contain whitespace-nowrap px-2 py-2"
         ref={containerRef}
         onScroll={onScroll}
       >
         {items?.map((item, index) => (
-          <div
+          <li
             key={`${sliderKey}-${index}`}
             className="inline-block px-2 align-top"
           >
             {item}
-          </div>
+          </li>
         ))}
         {isLoading &&
           [...Array(10)].map((_item, i) => (
-            <div
+            <li
               key={`placeholder-${i}`}
               className="inline-block px-2 align-top"
+              aria-hidden="true"
             >
               {placeholder}
-            </div>
+            </li>
           ))}
         {isEmpty && (
-          <div className="mb-16 mt-16 text-center font-medium text-gray-400">
+          <li className="mb-16 mt-16 text-center font-medium text-gray-400">
             {emptyMessage
               ? emptyMessage
               : intl.formatMessage(globalMessages.noresults)}
-          </div>
+          </li>
         )}
-      </div>
+      </ul>
     </div>
   );
 };

@@ -33,8 +33,6 @@ const PersonCard = ({
           setHovered(true);
         }
       }}
-      role="link"
-      tabIndex={0}
     >
       <div
         className={`relative ${

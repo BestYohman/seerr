@@ -136,11 +136,15 @@ const UserNotificationSettings = ({
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.notificationsettings)}
-        </h3>
+        </h2>
       </div>
-      <SettingsTabs tabType="button" settingsRoutes={settingsRoutes} />
+      <SettingsTabs
+        tabType="button"
+        settingsRoutes={settingsRoutes}
+        label={intl.formatMessage(messages.notificationsettings)}
+      />
       <div className="section">{children}</div>
     </>
   );

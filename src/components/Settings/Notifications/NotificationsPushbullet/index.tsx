@@ -185,7 +185,9 @@ const NotificationsPushbullet = () => {
                 {errors.accessToken &&
                   touched.accessToken &&
                   typeof errors.accessToken === 'string' && (
-                    <div className="error">{errors.accessToken}</div>
+                    <div className="error" role="alert">
+                      {errors.accessToken}
+                    </div>
                   )}
               </div>
             </div>

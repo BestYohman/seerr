@@ -359,7 +359,7 @@ const SettingsJobs = () => {
                         locale,
                       })}
                   </div>
-                  <div className="text-sm text-gray-500">
+                  <div className="text-sm text-gray-400">
                     {jobModalState.job?.cronSchedule}
                   </div>
                 </div>
@@ -371,6 +371,7 @@ const SettingsJobs = () => {
                 <div className="form-input-area">
                   {jobModalState.job?.interval === 'seconds' ? (
                     <select
+                      id="jobSchedule"
                       name="jobScheduleSeconds"
                       className="inline"
                       value={jobModalState.scheduleSeconds}
@@ -394,6 +395,7 @@ const SettingsJobs = () => {
                     </select>
                   ) : jobModalState.job?.interval === 'minutes' ? (
                     <select
+                      id="jobSchedule"
                       name="jobScheduleMinutes"
                       className="inline"
                       value={jobModalState.scheduleMinutes}
@@ -417,6 +419,7 @@ const SettingsJobs = () => {
                     </select>
                   ) : jobModalState.job?.interval === 'days' ? (
                     <select
+                      id="jobSchedule"
                       name="jobScheduleDays"
                       className="inline"
                       value={jobModalState.scheduleDays}
@@ -440,6 +443,7 @@ const SettingsJobs = () => {
                     </select>
                   ) : (
                     <select
+                      id="jobSchedule"
                       name="jobScheduleHours"
                       className="inline"
                       value={jobModalState.scheduleHours}
@@ -470,7 +474,7 @@ const SettingsJobs = () => {
       </Transition>
 
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.jobs)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.jobs)}</h2>
         <p className="description">
           {intl.formatMessage(messages.jobsDescription)}
         </p>
@@ -550,7 +554,7 @@ const SettingsJobs = () => {
         </Table>
       </div>
       <div>
-        <h3 className="heading">{intl.formatMessage(messages.cache)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.cache)}</h2>
         <p className="description">
           {intl.formatMessage(messages.cacheDescription)}
         </p>
@@ -591,7 +595,7 @@ const SettingsJobs = () => {
       {cacheData?.dnsCache != null && (
         <>
           <div>
-            <h3 className="heading">{intl.formatMessage(messages.dnsCache)}</h3>
+            <h2 className="heading">{intl.formatMessage(messages.dnsCache)}</h2>
             <p className="description">
               {intl.formatMessage(messages.dnsCacheDescription)}
             </p>
@@ -675,9 +679,9 @@ const SettingsJobs = () => {
             </Table>
           </div>
           <div>
-            <h3 className="heading">
+            <h2 className="heading">
               {intl.formatMessage(messages.dnsCacheGlobalStats)}
-            </h3>
+            </h2>
             <p className="description">
               {intl.formatMessage(messages.dnsCacheGlobalStatsDescription)}
             </p>
@@ -722,7 +726,7 @@ const SettingsJobs = () => {
         </>
       )}
       <div className="break-words">
-        <h3 className="heading">{intl.formatMessage(messages.imagecache)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.imagecache)}</h2>
         <p className="description">
           {intl.formatMessage(messages.imagecacheDescription, {
             code: (msg: React.ReactNode) => (

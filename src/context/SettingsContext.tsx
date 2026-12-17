@@ -26,6 +26,7 @@ const defaultSettings = {
   partialRequestsEnabled: true,
   enableSpecialEpisodes: false,
   cacheImages: false,
+  booksEnabled: false,
   vapidPublic: '',
   enablePushRegistration: false,
   locale: 'en',

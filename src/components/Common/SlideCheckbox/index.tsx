@@ -1,19 +1,27 @@
 type SlideCheckboxProps = {
+  /** What it turns on and off */
+  label: string;
   onClick: () => void;
   checked?: boolean;
 };
 
-const SlideCheckbox = ({ onClick, checked = false }: SlideCheckboxProps) => {
+const SlideCheckbox = ({
+  label,
+  onClick,
+  checked = false,
+}: SlideCheckboxProps) => {
   return (
     <span
       role="checkbox"
       tabIndex={0}
-      aria-checked={false}
+      aria-checked={checked}
+      aria-label={label}
       onClick={() => {
         onClick();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === 'Space') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
           onClick();
         }
       }}

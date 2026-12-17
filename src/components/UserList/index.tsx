@@ -91,6 +91,7 @@ const messages = defineMessages('components.UserList', {
   sortByJoined: 'Sort by join date',
   toggleSortDirection: 'Click again to sort {direction}',
   toggleSortDirectionAria: 'Toggle sort direction',
+  selectall: 'Select All Users',
   ascending: 'ascending',
   descending: 'descending',
   searchUsers: 'Search…',
@@ -504,7 +505,9 @@ const UserList = () => {
                       {errors.username &&
                         touched.username &&
                         typeof errors.username === 'string' && (
-                          <div className="error">{errors.username}</div>
+                          <div className="error" role="alert">
+                            {errors.username}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -530,7 +533,9 @@ const UserList = () => {
                       {errors.email &&
                         touched.email &&
                         typeof errors.email === 'string' && (
-                          <div className="error">{errors.email}</div>
+                          <div className="error" role="alert">
+                            {errors.email}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -580,7 +585,9 @@ const UserList = () => {
                       {errors.password &&
                         touched.password &&
                         typeof errors.password === 'string' && (
-                          <div className="error">{errors.password}</div>
+                          <div className="error" role="alert">
+                            {errors.password}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -724,6 +731,7 @@ const UserList = () => {
               </button>
               <select
                 id="sort"
+                aria-label={intl.formatMessage(globalMessages.sortby)}
                 name="sort"
                 onChange={(e) => handleSortChange(e.target.value as Sort)}
                 value={currentSort}
@@ -757,6 +765,7 @@ const UserList = () => {
                 <input
                   type="checkbox"
                   id="selectAll"
+                  aria-label={intl.formatMessage(messages.selectall)}
                   name="selectAll"
                   checked={isAllUsersSelected()}
                   onChange={() => {
@@ -830,6 +839,7 @@ const UserList = () => {
                   <input
                     type="checkbox"
                     id={`user-list-select-${user.id}`}
+                    aria-label={user.displayName}
                     name={`user-list-select-${user.id}`}
                     checked={isUserSelected(user.id)}
                     onChange={() => {
@@ -843,6 +853,8 @@ const UserList = () => {
                   <Link
                     href={`/users/${user.id}`}
                     className="h-10 w-10 flex-shrink-0"
+                    tabIndex={-1}
+                    aria-hidden="true"
                   >
                     <CachedImage
                       type="avatar"
@@ -986,6 +998,9 @@ const UserList = () => {
                       pageSize: (
                         <select
                           id="pageSize"
+                          aria-label={intl.formatMessage(
+                            globalMessages.resultsperpagelabel
+                          )}
                           name="pageSize"
                           onChange={(e) => {
                             setCurrentPageSize(Number(e.target.value));

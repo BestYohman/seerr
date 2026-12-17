@@ -478,9 +478,9 @@ const CollectionDetails = ({ collection }: CollectionDetailsProps) => {
         </div>
       )}
       <div className="slider-header">
-        <div className="slider-title">
+        <h2 className="slider-title">
           <span>{intl.formatMessage(globalMessages.movies)}</span>
-        </div>
+        </h2>
       </div>
       <Slider
         sliderKey="collection-movies"

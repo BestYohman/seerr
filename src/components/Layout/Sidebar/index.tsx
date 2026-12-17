@@ -1,10 +1,12 @@
 import Badge from '@app/components/Common/Badge';
 import VersionStatus from '@app/components/Layout/VersionStatus';
 import useClickOutside from '@app/hooks/useClickOutside';
+import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
 import {
+  BookOpenIcon,
   ClockIcon,
   CogIcon,
   ExclamationTriangleIcon,
@@ -19,17 +21,23 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Fragment, useEffect, useRef } from 'react';
+import { FocusScope } from 'react-aria';
 import { useIntl } from 'react-intl';
 
 export const menuMessages = defineMessages('components.Layout.Sidebar', {
   dashboard: 'Discover',
   browsemovies: 'Movies',
   browsetv: 'Series',
+  books: 'Books',
   requests: 'Requests',
   blocklist: 'Blocklist',
   issues: 'Issues',
   users: 'Users',
   settings: 'Settings',
+  mainmenu: 'Main Menu',
+  closemenu: 'Close Menu',
+  home: 'Home',
+  waiting: '<hidden>, </hidden>{count}<hidden> waiting</hidden>',
 });
 
 interface SidebarProps {
@@ -50,6 +58,7 @@ interface SidebarLinkProps {
   requiredPermission?: Permission | Permission[];
   permissionType?: 'and' | 'or';
   dataTestId?: string;
+  booksOnly?: boolean;
 }
 
 const SidebarLinks: SidebarLinkProps[] = [
@@ -70,6 +79,13 @@ const SidebarLinks: SidebarLinkProps[] = [
     messagesKey: 'browsetv',
     svgIcon: <TvIcon className="mr-3 h-6 w-6" />,
     activeRegExp: /^\/discover\/tv$/,
+  },
+  {
+    href: '/books',
+    messagesKey: 'books',
+    svgIcon: <BookOpenIcon className="mr-3 h-6 w-6" />,
+    activeRegExp: /^\/books?(\/|$)/,
+    booksOnly: true,
   },
   {
     href: '/requests',
@@ -130,7 +146,21 @@ const Sidebar = ({
   const router = useRouter();
   const intl = useIntl();
   const { hasPermission } = useUser();
+  const { currentSettings } = useSettings();
   useClickOutside(navRef, () => setClosed());
+
+  const visibleLinks = SidebarLinks.filter(
+    (link) =>
+      (!link.booksOnly || currentSettings.booksEnabled) &&
+      (link.requiredPermission
+        ? hasPermission(link.requiredPermission, {
+            type: link.permissionType ?? 'and',
+          })
+        : true)
+  );
+  const hidden = (text: React.ReactNode) => (
+    <span className="sr-only">{text}</span>
+  );
 
   useEffect(() => {
     if (openIssuesCount) {
@@ -151,7 +181,15 @@ const Sidebar = ({
     <>
       <div className="lg:hidden">
         <Transition as={Fragment} show={open}>
-          <div className="fixed inset-0 z-40 flex">
+          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+          <div
+            className="fixed inset-0 z-40 flex"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setClosed();
+              }
+            }}
+          >
             <TransitionChild
               as="div"
               enter="transition-opacity ease-linear duration-300"
@@ -174,12 +212,14 @@ const Sidebar = ({
               leaveFrom="translate-x-0"
               leaveTo="-translate-x-full"
             >
-              <>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+              <FocusScope contain restoreFocus autoFocus>
                 <div className="sidebar relative flex h-full w-full max-w-xs flex-1 flex-col bg-gray-800">
                   <div className="sidebar-close-button absolute right-0 -mr-14 p-1">
                     <button
                       className="flex h-12 w-12 items-center justify-center rounded-full focus:bg-gray-600 focus:outline-none"
-                      aria-label="Close sidebar"
+                      type="button"
+                      aria-label={intl.formatMessage(menuMessages.closemenu)}
                       onClick={() => setClosed()}
                     >
                       <XMarkIcon className="h-6 w-6 text-white" />
@@ -192,18 +232,19 @@ const Sidebar = ({
                     <div className="flex flex-shrink-0 items-center px-2">
                       <span className="w-full px-4 text-xl text-gray-50">
                         <Link href="/" className="relative block h-24 w-64">
-                          <Image src="/logo_full.svg" alt="Logo" fill />
+                          <Image
+                            src="/logo_full.svg"
+                            alt={intl.formatMessage(menuMessages.home)}
+                            fill
+                          />
                         </Link>
                       </span>
                     </div>
-                    <nav className="mt-10 flex-1 space-y-4 px-4">
-                      {SidebarLinks.filter((link) =>
-                        link.requiredPermission
-                          ? hasPermission(link.requiredPermission, {
-                              type: link.permissionType ?? 'and',
-                            })
-                          : true
-                      ).map((sidebarLink) => {
+                    <nav
+                      className="mt-10 flex-1 space-y-4 px-4"
+                      aria-label={intl.formatMessage(menuMessages.mainmenu)}
+                    >
+                      {visibleLinks.map((sidebarLink) => {
                         return (
                           <Link
                             key={`mobile-${sidebarLink.messagesKey}`}
@@ -215,8 +256,11 @@ const Sidebar = ({
                                 setClosed();
                               }
                             }}
-                            role="button"
-                            tabIndex={0}
+                            aria-current={
+                              router.pathname.match(sidebarLink.activeRegExp)
+                                ? 'page'
+                                : undefined
+                            }
                             className={`flex items-center rounded-md px-2 py-2 text-base font-medium leading-6 text-white transition duration-150 ease-in-out focus:outline-none ${
                               router.pathname.match(sidebarLink.activeRegExp)
                                 ? 'bg-gradient-to-br from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500'
@@ -242,7 +286,7 @@ const Sidebar = ({
                 <div className="w-14 flex-shrink-0">
                   {/* <!-- Force sidebar to shrink to fit close icon --> */}
                 </div>
-              </>
+              </FocusScope>
             </TransitionChild>
           </div>
         </Transition>
@@ -257,21 +301,18 @@ const Sidebar = ({
                   <Link href="/" className="relative block h-24">
                     <Image
                       src="/logo_full.svg"
-                      alt="Logo"
+                      alt={intl.formatMessage(menuMessages.home)}
                       fill
                       loading="eager"
                     />
                   </Link>
                 </span>
               </div>
-              <nav className="mt-8 flex-1 space-y-4 px-4">
-                {SidebarLinks.filter((link) =>
-                  link.requiredPermission
-                    ? hasPermission(link.requiredPermission, {
-                        type: link.permissionType ?? 'and',
-                      })
-                    : true
-                ).map((sidebarLink) => {
+              <nav
+                className="mt-8 flex-1 space-y-4 px-4"
+                aria-label={intl.formatMessage(menuMessages.mainmenu)}
+              >
+                {visibleLinks.map((sidebarLink) => {
                   return (
                     <Link
                       key={`desktop-${sidebarLink.messagesKey}`}
@@ -282,6 +323,11 @@ const Sidebar = ({
                           ? 'bg-gradient-to-br from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500'
                           : 'hover:bg-gray-700 focus:bg-gray-700'
                       } `}
+                      aria-current={
+                        router.pathname.match(sidebarLink.activeRegExp)
+                          ? 'page'
+                          : undefined
+                      }
                       data-testid={sidebarLink.dataTestId}
                     >
                       {sidebarLink.svgIcon}
@@ -299,7 +345,10 @@ const Sidebar = ({
                                   : 'border-indigo-500 from-indigo-600 to-purple-600'
                               }`}
                             >
-                              {pendingRequestsCount}
+                              {intl.formatMessage(menuMessages.waiting, {
+                                count: pendingRequestsCount,
+                                hidden,
+                              })}
                             </Badge>
                           </div>
                         )}
@@ -314,7 +363,10 @@ const Sidebar = ({
                                   : 'border-indigo-500 from-indigo-600 to-purple-600'
                               }`}
                             >
-                              {openIssuesCount}
+                              {intl.formatMessage(menuMessages.waiting, {
+                                count: openIssuesCount,
+                                hidden,
+                              })}
                             </Badge>
                           </div>
                         )}

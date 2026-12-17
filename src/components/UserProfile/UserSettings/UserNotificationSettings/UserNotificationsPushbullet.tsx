@@ -138,7 +138,9 @@ const UserPushbulletSettings = () => {
                 </div>
                 {errors.pushbulletAccessToken &&
                   touched.pushbulletAccessToken && (
-                    <div className="error">{errors.pushbulletAccessToken}</div>
+                    <div className="error" role="alert">
+                      {errors.pushbulletAccessToken}
+                    </div>
                   )}
               </div>
             </div>

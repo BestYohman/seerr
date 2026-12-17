@@ -256,12 +256,12 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
   return (
     <>
       <div className="mb-6">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(
             messages.jellyfinlibraries,
             mediaServerFormatValues
           )}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(
             messages.jellyfinlibrariesDescription,
@@ -299,9 +299,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
         </ul>
       </div>
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           <FormattedMessage {...messages.manualscanJellyfin} />
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(
             messages.manualscanDescriptionJellyfin,
@@ -407,7 +407,7 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
         </div>
       </div>
       {isSetupSettings && (
-        <div className="text-sm text-gray-500">
+        <div className="text-sm text-gray-400">
           <span className="mr-2">
             <Badge>{intl.formatMessage(messages.tip)}</Badge>
           </span>
@@ -415,12 +415,12 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
         </div>
       )}
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(
             messages.jellyfinSettings,
             mediaServerFormatValues
           )}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(
             messages.jellyfinSettingsDescription,
@@ -524,7 +524,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                       {errors.hostname &&
                         touched.hostname &&
                         typeof errors.hostname === 'string' && (
-                          <div className="error">{errors.hostname}</div>
+                          <div className="error" role="alert">
+                            {errors.hostname}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -544,7 +546,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                       {errors.port &&
                         touched.port &&
                         typeof errors.port === 'string' && (
-                          <div className="error">{errors.port}</div>
+                          <div className="error" role="alert">
+                            {errors.port}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -581,7 +585,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                     />
                   </div>
                   {errors.apiKey && touched.apiKey && (
-                    <div className="error">{errors.apiKey}</div>
+                    <div className="error" role="alert">
+                      {errors.apiKey}
+                    </div>
                   )}
                 </div>
               </div>
@@ -603,7 +609,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                       {errors.urlBase &&
                         touched.urlBase &&
                         typeof errors.urlBase === 'string' && (
-                          <div className="error">{errors.urlBase}</div>
+                          <div className="error" role="alert">
+                            {errors.urlBase}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -624,7 +632,9 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                   </div>
                   {errors.jellyfinExternalUrl &&
                     touched.jellyfinExternalUrl && (
-                      <div className="error">{errors.jellyfinExternalUrl}</div>
+                      <div className="error" role="alert">
+                        {errors.jellyfinExternalUrl}
+                      </div>
                     )}
                 </div>
               </div>
@@ -646,7 +656,7 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                   </div>
                   {errors.jellyfinForgotPasswordUrl &&
                     touched.jellyfinForgotPasswordUrl && (
-                      <div className="error">
+                      <div className="error" role="alert">
                         {errors.jellyfinForgotPasswordUrl}
                       </div>
                     )}

@@ -356,7 +356,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.plexsettings)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.plexsettings)}</h2>
         <p className="description">
           {intl.formatMessage(messages.plexsettingsDescription)}
         </p>
@@ -509,6 +509,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                         refreshPresetServers();
                       }}
                       className="input-action"
+                      aria-label={intl.formatMessage(globalMessages.refresh)}
                     >
                       <ArrowPathIcon
                         className={isRefreshingPresets ? 'animate-spin' : ''}
@@ -539,7 +540,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                   {errors.hostname &&
                     touched.hostname &&
                     typeof errors.hostname === 'string' && (
-                      <div className="error">{errors.hostname}</div>
+                      <div className="error" role="alert">
+                        {errors.hostname}
+                      </div>
                     )}
                 </div>
               </div>
@@ -559,12 +562,14 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                   {errors.port &&
                     touched.port &&
                     typeof errors.port === 'string' && (
-                      <div className="error">{errors.port}</div>
+                      <div className="error" role="alert">
+                        {errors.port}
+                      </div>
                     )}
                 </div>
               </div>
               <div className="form-row">
-                <label htmlFor="ssl" className="checkbox-label">
+                <label htmlFor="useSsl" className="checkbox-label">
                   {intl.formatMessage(messages.enablessl)}
                 </label>
                 <div className="form-input-area">
@@ -609,7 +614,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                   {errors.webAppUrl &&
                     touched.webAppUrl &&
                     typeof errors.webAppUrl === 'string' && (
-                      <div className="error">{errors.webAppUrl}</div>
+                      <div className="error" role="alert">
+                        {errors.webAppUrl}
+                      </div>
                     )}
                 </div>
               </div>
@@ -636,9 +643,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
         }}
       </Formik>
       <div className="mb-6 mt-10">
-        <h3 className="heading">
+        <h2 className="heading">
           {intl.formatMessage(messages.plexlibraries)}
-        </h3>
+        </h2>
         <p className="description">
           {intl.formatMessage(messages.plexlibrariesDescription)}
         </p>
@@ -670,7 +677,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
         </ul>
       </div>
       <div className="mb-6 mt-10">
-        <h3 className="heading">{intl.formatMessage(messages.manualscan)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.manualscan)}</h2>
         <p className="description">
           {intl.formatMessage(messages.manualscanDescription)}
         </p>
@@ -747,9 +754,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       {!isSetupSettings && (
         <>
           <div className="mb-6 mt-10">
-            <h3 className="heading">
+            <h2 className="heading">
               {intl.formatMessage(messages.tautulliSettings)}
-            </h3>
+            </h2>
             <p className="description">
               {intl.formatMessage(messages.tautulliSettingsDescription)}
             </p>
@@ -827,7 +834,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       {errors.tautulliHostname &&
                         touched.tautulliHostname &&
                         typeof errors.tautulliHostname === 'string' && (
-                          <div className="error">{errors.tautulliHostname}</div>
+                          <div className="error" role="alert">
+                            {errors.tautulliHostname}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -852,7 +861,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       {errors.tautulliPort &&
                         touched.tautulliPort &&
                         typeof errors.tautulliPort === 'string' && (
-                          <div className="error">{errors.tautulliPort}</div>
+                          <div className="error" role="alert">
+                            {errors.tautulliPort}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -895,7 +906,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       {errors.tautulliUrlBase &&
                         touched.tautulliUrlBase &&
                         typeof errors.tautulliUrlBase === 'string' && (
-                          <div className="error">{errors.tautulliUrlBase}</div>
+                          <div className="error" role="alert">
+                            {errors.tautulliUrlBase}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -915,7 +928,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       {errors.tautulliApiKey &&
                         touched.tautulliApiKey &&
                         typeof errors.tautulliApiKey === 'string' && (
-                          <div className="error">{errors.tautulliApiKey}</div>
+                          <div className="error" role="alert">
+                            {errors.tautulliApiKey}
+                          </div>
                         )}
                     </div>
                   </div>
@@ -939,7 +954,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       </div>
                       {errors.tautulliExternalUrl &&
                         touched.tautulliExternalUrl && (
-                          <div className="error">
+                          <div className="error" role="alert">
                             {errors.tautulliExternalUrl}
                           </div>
                         )}

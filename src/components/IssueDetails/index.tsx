@@ -507,6 +507,9 @@ const IssueDetails = () => {
                       <div className="my-6">
                         <Field
                           id="message"
+                          aria-label={intl.formatMessage(
+                            messages.commentplaceholder
+                          )}
                           name="message"
                           as="textarea"
                           placeholder={intl.formatMessage(

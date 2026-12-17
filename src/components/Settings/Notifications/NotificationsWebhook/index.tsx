@@ -408,7 +408,9 @@ const NotificationsWebhook = () => {
                 {errors.webhookUrl &&
                   touched.webhookUrl &&
                   typeof errors.webhookUrl === 'string' && (
-                    <div className="error">{errors.webhookUrl}</div>
+                    <div className="error" role="alert">
+                      {errors.webhookUrl}
+                    </div>
                   )}
               </div>
             </div>
@@ -442,6 +444,9 @@ const NotificationsWebhook = () => {
                               placeholder={intl.formatMessage(
                                 messages.customHeadersKey
                               )}
+                              aria-label={intl.formatMessage(
+                                messages.customHeadersKey
+                              )}
                             />
                           </div>
                         </div>
@@ -451,6 +456,9 @@ const NotificationsWebhook = () => {
                               name={`customHeaders.${index}.value`}
                               type="text"
                               placeholder={intl.formatMessage(
+                                messages.customHeadersValue
+                              )}
+                              aria-label={intl.formatMessage(
                                 messages.customHeadersValue
                               )}
                             />
@@ -498,7 +506,9 @@ const NotificationsWebhook = () => {
                 {errors.customHeaders &&
                   touched.customHeaders &&
                   typeof errors.customHeaders === 'string' && (
-                    <div className="error">{errors.customHeaders}</div>
+                    <div className="error" role="alert">
+                      {errors.customHeaders}
+                    </div>
                   )}
               </div>
             </div>
@@ -519,7 +529,9 @@ const NotificationsWebhook = () => {
                 {errors.jsonPayload &&
                   touched.jsonPayload &&
                   typeof errors.jsonPayload === 'string' && (
-                    <div className="error">{errors.jsonPayload}</div>
+                    <div className="error" role="alert">
+                      {errors.jsonPayload}
+                    </div>
                   )}
                 <div className="mt-2">
                   <Button

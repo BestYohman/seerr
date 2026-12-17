@@ -129,6 +129,7 @@ const IssueDescription = ({
               <Form className="mt-4">
                 <Field
                   id="newMessage"
+                  aria-label={intl.formatMessage(messages.description)}
                   name="newMessage"
                   as="textarea"
                   className="h-40"

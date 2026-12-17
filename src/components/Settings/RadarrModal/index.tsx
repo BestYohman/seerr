@@ -394,7 +394,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.name &&
                       touched.name &&
                       typeof errors.name === 'string' && (
-                        <div className="error">{errors.name}</div>
+                        <div className="error" role="alert">
+                          {errors.name}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -423,7 +425,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.hostname &&
                       touched.hostname &&
                       typeof errors.hostname === 'string' && (
-                        <div className="error">{errors.hostname}</div>
+                        <div className="error" role="alert">
+                          {errors.hostname}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -447,7 +451,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.port &&
                       touched.port &&
                       typeof errors.port === 'string' && (
-                        <div className="error">{errors.port}</div>
+                        <div className="error" role="alert">
+                          {errors.port}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -490,7 +496,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.apiKey &&
                       touched.apiKey &&
                       typeof errors.apiKey === 'string' && (
-                        <div className="error">{errors.apiKey}</div>
+                        <div className="error" role="alert">
+                          {errors.apiKey}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -517,7 +525,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.baseUrl &&
                       touched.baseUrl &&
                       typeof errors.baseUrl === 'string' && (
-                        <div className="error">{errors.baseUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.baseUrl}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -566,7 +576,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.activeProfileId &&
                       touched.activeProfileId &&
                       typeof errors.activeProfileId === 'string' && (
-                        <div className="error">{errors.activeProfileId}</div>
+                        <div className="error" role="alert">
+                          {errors.activeProfileId}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -606,7 +618,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.rootFolder &&
                       touched.rootFolder &&
                       typeof errors.rootFolder === 'string' && (
-                        <div className="error">{errors.rootFolder}</div>
+                        <div className="error" role="alert">
+                          {errors.rootFolder}
+                        </div>
                       )}
                   </div>
                 </div>
@@ -635,7 +649,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     </div>
                     {errors.minimumAvailability &&
                       touched.minimumAvailability && (
-                        <div className="error">
+                        <div className="error" role="alert">
                           {errors.minimumAvailability}
                         </div>
                       )}
@@ -647,6 +661,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                   </label>
                   <div className="form-input-area">
                     <Select<OptionType, true>
+                      inputId="tags"
                       options={
                         isValidated
                           ? testResponse.tags.map((tag) => ({
@@ -717,7 +732,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                     {errors.externalUrl &&
                       touched.externalUrl &&
                       typeof errors.externalUrl === 'string' && (
-                        <div className="error">{errors.externalUrl}</div>
+                        <div className="error" role="alert">
+                          {errors.externalUrl}
+                        </div>
                       )}
                   </div>
                 </div>

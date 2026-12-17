@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import useClickOutside from '@app/hooks/useClickOutside';
-import { forwardRef, useRef, useState } from 'react';
+import { announce } from '@app/utils/announce';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 
 interface ConfirmButtonProps {
   onClick: () => void;
@@ -11,12 +12,16 @@ interface ConfirmButtonProps {
 
 const ConfirmButton = forwardRef<HTMLButtonElement, ConfirmButtonProps>(
   ({ onClick, children, confirmText, className }, parentRef) => {
-    const ref = useRef(null);
+    // The whole button: a press of a key is a click on the button itself, not on
+    // the text inside
+    const ref = useRef<HTMLButtonElement>(null);
     useClickOutside(ref, () => setIsClicked(false));
+    useImperativeHandle(parentRef, () => ref.current as HTMLButtonElement);
     const [isClicked, setIsClicked] = useState(false);
+    const confirmRef = useRef<HTMLDivElement>(null);
     return (
       <Button
-        ref={parentRef}
+        ref={ref}
         buttonType="danger"
         className={`relative overflow-hidden ${className}`}
         onClick={(e) => {
@@ -24,13 +29,14 @@ const ConfirmButton = forwardRef<HTMLButtonElement, ConfirmButtonProps>(
 
           if (!isClicked) {
             setIsClicked(true);
+            announce(confirmRef.current?.textContent ?? '');
           } else {
             onClick();
           }
         }}
       >
         <div
-          ref={ref}
+          aria-hidden={isClicked}
           className={`relative inset-0 flex h-full w-full transform-gpu items-center justify-center transition duration-300 ${
             isClicked
               ? '-translate-y-full opacity-0'
@@ -40,7 +46,8 @@ const ConfirmButton = forwardRef<HTMLButtonElement, ConfirmButtonProps>(
           {children}
         </div>
         <div
-          ref={ref}
+          ref={confirmRef}
+          aria-hidden={!isClicked}
           className={`absolute inset-0 flex h-full w-full transform-gpu items-center justify-center transition duration-300 ${
             isClicked
               ? 'translate-y-0 opacity-100'

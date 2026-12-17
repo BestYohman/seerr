@@ -150,7 +150,7 @@ const Login = () => {
   ].filter((o): o is JSX.Element => !!o);
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-gray-900 py-14">
+    <main className="relative flex min-h-screen flex-col bg-gray-900 py-14">
       <PageTitle title={intl.formatMessage(messages.signin)} />
       <ImageFader
         backgroundImages={
@@ -164,7 +164,7 @@ const Login = () => {
       </div>
       <div className="relative z-40 mt-10 flex flex-col items-center px-4 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="relative h-48 w-full max-w-full">
-          <Image src="/logo_stacked.svg" alt="Logo" fill />
+          <Image src="/logo_stacked.svg" alt="" fill />
         </div>
       </div>
       <div className="relative z-50 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
@@ -183,15 +183,13 @@ const Login = () => {
               leaveFrom="opacity-100"
               leaveTo="opacity-0"
             >
-              <div className="mb-4 rounded-md bg-red-600 p-4">
+              <div className="mb-4 rounded-md bg-red-600 p-4" role="alert">
                 <div className="flex">
                   <div className="flex-shrink-0">
                     <XCircleIcon className="h-5 w-5 text-red-300" />
                   </div>
                   <div className="ml-3">
-                    <h3 className="text-sm font-medium text-red-300">
-                      {error}
-                    </h3>
+                    <p className="text-sm font-medium text-white">{error}</p>
                   </div>
                 </div>
               </div>
@@ -241,9 +239,9 @@ const Login = () => {
                     <div className="flex-grow border-t border-gray-600" />
                   </div>
                 ) : (
-                  <h2 className="mb-6 text-center text-lg font-bold text-neutral-200">
+                  <h1 className="mb-6 text-center text-lg font-bold text-neutral-200">
                     {intl.formatMessage(messages.signinheader)}
-                  </h2>
+                  </h1>
                 ))}
 
               <div
@@ -257,7 +255,7 @@ const Login = () => {
           </>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

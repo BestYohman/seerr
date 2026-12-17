@@ -43,6 +43,7 @@ export interface PublicSettingsResponse {
   partialRequestsEnabled: boolean;
   enableSpecialEpisodes: boolean;
   cacheImages: boolean;
+  booksEnabled: boolean;
   vapidPublic: string;
   enablePushRegistration: boolean;
   locale: string;

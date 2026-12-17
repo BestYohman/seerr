@@ -121,7 +121,9 @@ const AddEmailModal: React.FC<AddEmailModalProps> = ({ onClose, onSave }) => {
                 />
               </div>
               {errors.email && touched.email && (
-                <div className="error">{errors.email}</div>
+                <div className="error" role="alert">
+                  {errors.email}
+                </div>
               )}
             </div>
           </Modal>

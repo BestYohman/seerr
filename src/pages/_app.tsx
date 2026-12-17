@@ -1,3 +1,4 @@
+import Announcer from '@app/components/Common/Announcer';
 import Layout from '@app/components/Layout';
 import LoadingBar from '@app/components/LoadingBar';
 import PWAHeader from '@app/components/PWAHeader';
@@ -7,6 +8,7 @@ import { InteractionProvider } from '@app/context/InteractionContext';
 import { LanguageContext } from '@app/context/LanguageContext';
 import { SettingsProvider } from '@app/context/SettingsContext';
 import { UserContext } from '@app/context/UserContext';
+import useRouteFocus from '@app/hooks/useRouteFocus';
 import useScrollRestoration from '@app/hooks/useScrollRestoration';
 import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -132,9 +134,12 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
   const [loadedMessages, setMessages] = useState<MessagesType>(messages);
   const [currentLocale, setLocale] = useState<AvailableLocale>(locale);
   useScrollRestoration();
+  useRouteFocus();
 
   useEffect(() => {
     loadLocaleData(currentLocale).then(setMessages);
+    // tells a screen reader which voice to use
+    document.documentElement.lang = currentLocale;
   }, [currentLocale]);
 
   const { hasPermission } = useUser();
@@ -218,6 +223,7 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
                   applicationTitle={currentSettings.applicationTitle}
                 />
               </Head>
+              <Announcer />
               <StatusChecker />
               <ServiceWorkerSetup />
               <UserContext initialUser={user}>{component}</UserContext>
@@ -258,6 +264,7 @@ CoreApp.getInitialProps = async (initialProps) => {
     partialRequestsEnabled: true,
     enableSpecialEpisodes: false,
     cacheImages: false,
+    booksEnabled: false,
     vapidPublic: '',
     enablePushRegistration: false,
     locale: 'en',

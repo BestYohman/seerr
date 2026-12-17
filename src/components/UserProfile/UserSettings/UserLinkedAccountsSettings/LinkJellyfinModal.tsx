@@ -154,7 +154,9 @@ const LinkJellyfinModal = ({
                     />
                   </div>
                   {errors.username && touched.username && (
-                    <div className="error">{errors.username}</div>
+                    <div className="error" role="alert">
+                      {errors.username}
+                    </div>
                   )}
                 </div>
                 <label htmlFor="password" className="text-label">
@@ -170,7 +172,9 @@ const LinkJellyfinModal = ({
                     />
                   </div>
                   {errors.password && touched.password && (
-                    <div className="error">{errors.password}</div>
+                    <div className="error" role="alert">
+                      {errors.password}
+                    </div>
                   )}
                 </div>
                 {settings.currentSettings.mediaServerType ===

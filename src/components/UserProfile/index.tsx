@@ -294,20 +294,22 @@ const UserProfile = () => {
         !requestError && (
           <>
             <div className="slider-header">
-              <Link
-                href={
-                  currentHasPermission(
-                    [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                    { type: 'or' }
-                  )
-                    ? `/users/${user?.id}/requests?filter=all`
-                    : '/requests'
-                }
-                className="slider-title"
-              >
-                <span>{intl.formatMessage(messages.recentrequests)}</span>
-                <ArrowRightCircleIcon />
-              </Link>
+              <h2 className="flex min-w-0">
+                <Link
+                  href={
+                    currentHasPermission(
+                      [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+                      { type: 'or' }
+                    )
+                      ? `/users/${user?.id}/requests?filter=all`
+                      : '/requests'
+                  }
+                  className="slider-title"
+                >
+                  <span>{intl.formatMessage(messages.recentrequests)}</span>
+                  <ArrowRightCircleIcon />
+                </Link>
+              </h2>
             </div>
             <Slider
               sliderKey="requests"
@@ -336,17 +338,19 @@ const UserProfile = () => {
         !watchlistError && (
           <>
             <div className="slider-header">
-              <Link
-                href={
-                  user.id === currentUser?.id
-                    ? '/profile/watchlist'
-                    : `/users/${user.id}/watchlist`
-                }
-                className="slider-title"
-              >
-                <span>{watchlistSliderTitle}</span>
-                <ArrowRightCircleIcon />
-              </Link>
+              <h2 className="flex min-w-0">
+                <Link
+                  href={
+                    user.id === currentUser?.id
+                      ? '/profile/watchlist'
+                      : `/users/${user.id}/watchlist`
+                  }
+                  className="slider-title"
+                >
+                  <span>{watchlistSliderTitle}</span>
+                  <ArrowRightCircleIcon />
+                </Link>
+              </h2>
             </div>
             <Slider
               sliderKey="watchlist"
@@ -382,9 +386,9 @@ const UserProfile = () => {
         !watchDataError && (
           <>
             <div className="slider-header">
-              <div className="slider-title">
+              <h2 className="slider-title">
                 <span>{intl.formatMessage(messages.recentlywatched)}</span>
-              </div>
+              </h2>
             </div>
             <Slider
               sliderKey="media"

@@ -11,6 +11,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.LanguageSelector', {
   originalLanguageDefault: 'All Languages',
   languageServerDefault: 'Default ({language})',
+  language: 'Language',
 });
 
 type OptionType = {
@@ -101,6 +102,7 @@ const LanguageSelector = ({
       options={options}
       isMulti
       isDisabled={isDisabled}
+      aria-label={intl.formatMessage(messages.language)}
       className="react-select-container"
       classNamePrefix="react-select"
       value={

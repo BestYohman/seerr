@@ -86,11 +86,11 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
           <>
             <Form data-form-type="login">
               <div>
-                <h2 className="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200">
+                <h1 className="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200">
                   {intl.formatMessage(messages.loginwithapp, {
                     appName: settings.currentSettings.applicationTitle,
                   })}
-                </h2>
+                </h1>
 
                 {process.env.unsafeDoNotUseDemo === 'true' && (
                   <Alert type="info">
@@ -102,6 +102,8 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                   <div className="form-input-field">
                     <Field
                       id="email"
+                      aria-label={intl.formatMessage(messages.email)}
+                      aria-invalid={!!errors.email && !!touched.email}
                       name="email"
                       placeholder={intl.formatMessage(messages.email)}
                       type="text"
@@ -122,7 +124,9 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                   {errors.email &&
                     touched.email &&
                     typeof errors.email === 'string' && (
-                      <div className="error">{errors.email}</div>
+                      <div className="error" role="alert">
+                        {errors.email}
+                      </div>
                     )}
                   {(settings.currentSettings.mediaServerType ===
                     MediaServerType.JELLYFIN ||
@@ -144,6 +148,8 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                     <SensitiveInput
                       as="field"
                       id="password"
+                      aria-label={intl.formatMessage(messages.password)}
+                      aria-invalid={!!errors.password && !!touched.password}
                       name="password"
                       type="password"
                       placeholder={intl.formatMessage(messages.password)}
@@ -159,7 +165,9 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                     {errors.password &&
                       touched.password &&
                       typeof errors.password === 'string' && (
-                        <div className="error">{errors.password}</div>
+                        <div className="error" role="alert">
+                          {errors.password}
+                        </div>
                       )}
                     <div className="flex-grow" />
                     {passwordResetEnabled && (
@@ -174,7 +182,9 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                 </div>
                 {loginError && (
                   <div className="mb-2 mt-1 sm:col-span-2 sm:mt-0">
-                    <div className="error">{loginError}</div>
+                    <div className="error" role="alert">
+                      {loginError}
+                    </div>
                   </div>
                 )}
               </div>

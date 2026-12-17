@@ -103,6 +103,7 @@ const IssueList = () => {
             </span>
             <select
               id="filter"
+              aria-label={intl.formatMessage(globalMessages.filter)}
               name="filter"
               onChange={(e) => {
                 setCurrentFilter(e.target.value as Filter);
@@ -133,6 +134,7 @@ const IssueList = () => {
             </span>
             <select
               id="sort"
+              aria-label={intl.formatMessage(globalMessages.sortby)}
               name="sort"
               onChange={(e) => {
                 setCurrentSort(e.target.value as Sort);
@@ -207,6 +209,9 @@ const IssueList = () => {
                 pageSize: (
                   <select
                     id="pageSize"
+                    aria-label={intl.formatMessage(
+                      globalMessages.resultsperpagelabel
+                    )}
                     name="pageSize"
                     onChange={(e) => {
                       setCurrentPageSize(Number(e.target.value));

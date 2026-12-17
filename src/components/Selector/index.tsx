@@ -135,6 +135,7 @@ export const CompanySelector = ({
       }
       loadOptions={loadCompanyOptions}
       placeholder={intl.formatMessage(messages.searchStudios)}
+      aria-label={intl.formatMessage(messages.searchStudios)}
       onChange={(value) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onChange(value as any);
@@ -208,6 +209,7 @@ export const GenreSelector = ({
       isDisabled={isDisabled}
       loadOptions={loadGenreOptions}
       placeholder={intl.formatMessage(messages.searchGenres)}
+      aria-label={intl.formatMessage(messages.searchGenres)}
       onChange={(value) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onChange(value as any);
@@ -279,6 +281,7 @@ export const StatusSelector = ({
       isDisabled={isDisabled}
       loadOptions={loadStatusOptions}
       placeholder={intl.formatMessage(messages.searchStatus)}
+      aria-label={intl.formatMessage(messages.searchStatus)}
       onChange={(value) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onChange(value as any);
@@ -360,6 +363,7 @@ export const KeywordSelector = ({
       value={selectedValue}
       loadOptions={loadKeywordOptions}
       placeholder={intl.formatMessage(messages.searchKeywords)}
+      aria-label={intl.formatMessage(messages.searchKeywords)}
       onChange={(value) => {
         setSelectedValue(value);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -460,11 +464,14 @@ export const WatchProviderSelector = ({
                     }`}
                     onClick={() => toggleProvider(provider.id)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
                         toggleProvider(provider.id);
                       }
                     }}
                     role="button"
+                    aria-label={provider.name}
+                    aria-pressed={isActive}
                     tabIndex={0}
                   >
                     <div className="relative m-2 aspect-1">
@@ -503,11 +510,14 @@ export const WatchProviderSelector = ({
                       }`}
                       onClick={() => toggleProvider(provider.id)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
                           toggleProvider(provider.id);
                         }
                       }}
                       role="button"
+                      aria-label={provider.name}
+                      aria-pressed={isActive}
                       tabIndex={0}
                     >
                       <div className="relative m-2 aspect-1">
@@ -625,6 +635,7 @@ export const UserSelector = ({
       isDisabled={isDisabled}
       loadOptions={loadUserOptions}
       placeholder={intl.formatMessage(messages.searchUsers)}
+      aria-label={intl.formatMessage(messages.searchUsers)}
       onChange={(value) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onChange(value as any);

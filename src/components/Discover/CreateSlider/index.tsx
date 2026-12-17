@@ -24,6 +24,9 @@ import * as Yup from 'yup';
 
 const messages = defineMessages('components.Discover.CreateSlider', {
   addSlider: 'Add Slider',
+  slidertype: 'Slider Type',
+  slidertitle: 'Slider Title',
+  slidervalue: 'Slider Value',
   editSlider: 'Edit Slider',
   slidernameplaceholder: 'Slider Name',
   providetmdbkeywordid: 'Provide a TMDB Keyword ID',
@@ -377,6 +380,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 defaultValue={defaultDataValue}
                 loadOptions={loadKeywordOptions}
                 placeholder={intl.formatMessage(messages.searchKeywords)}
+                aria-label={intl.formatMessage(messages.searchKeywords)}
                 onChange={(value) => {
                   const keywords = value.map((item) => item.value).join(',');
 
@@ -396,6 +400,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 cacheOptions
                 loadOptions={loadMovieGenreOptions}
                 placeholder={intl.formatMessage(messages.searchGenres)}
+                aria-label={intl.formatMessage(messages.searchGenres)}
                 onChange={(value) => {
                   setFieldValue('data', value?.value.toString());
                 }}
@@ -413,6 +418,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 cacheOptions
                 loadOptions={loadTvGenreOptions}
                 placeholder={intl.formatMessage(messages.searchGenres)}
+                aria-label={intl.formatMessage(messages.searchGenres)}
                 onChange={(value) => {
                   setFieldValue('data', value?.value.toString());
                 }}
@@ -430,6 +436,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 cacheOptions
                 loadOptions={loadCompanyOptions}
                 placeholder={intl.formatMessage(messages.searchStudios)}
+                aria-label={intl.formatMessage(messages.searchStudios)}
                 onChange={(value) => {
                   setFieldValue('data', value?.value.toString());
                 }}
@@ -476,6 +483,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 type="text"
                 name="data"
                 id="data"
+                aria-label={intl.formatMessage(messages.slidervalue)}
                 placeholder={activeOption?.dataPlaceholderText}
               />
             );
@@ -484,7 +492,12 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
         return (
           <Form data-testid="create-discover-option-form">
             <div className="flex flex-col space-y-2 text-gray-100">
-              <Field as="select" id="sliderType" name="sliderType">
+              <Field
+                as="select"
+                id="sliderType"
+                name="sliderType"
+                aria-label={intl.formatMessage(messages.slidertype)}
+              >
                 {options.map((option) => (
                   <option value={option.type} key={`type-${option.type}`}>
                     {option.title}
@@ -495,18 +508,23 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                 type="text"
                 name="title"
                 id="title"
+                aria-label={intl.formatMessage(messages.slidertitle)}
                 placeholder={activeOption?.titlePlaceholderText}
               />
               {errors.title &&
                 touched.title &&
                 typeof errors.title === 'string' && (
-                  <div className="error">{errors.title}</div>
+                  <div className="error" role="alert">
+                    {errors.title}
+                  </div>
                 )}
               {dataInput}
               {errors.data &&
                 touched.data &&
                 typeof errors.data === 'string' && (
-                  <div className="error">{errors.data}</div>
+                  <div className="error" role="alert">
+                    {errors.data}
+                  </div>
                 )}
               <div className="flex-1" />
               {resultCount === 0 ? (

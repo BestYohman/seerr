@@ -25,6 +25,7 @@ const messages = defineMessages('components.IssueDetails.IssueComment', {
   postedby: 'Posted {relativeTime} by {username}',
   postedbyedited: 'Posted {relativeTime} by {username} (Edited)',
   delete: 'Delete Comment',
+  commenttext: 'Comment',
   areyousuredelete: 'Are you sure you want to delete this comment?',
   validationComment: 'You must enter a message',
   edit: 'Edit Comment',
@@ -92,7 +93,10 @@ const IssueComment = ({
           {intl.formatMessage(messages.areyousuredelete)}
         </Modal>
       </Transition>
-      <Link href={isActiveUser ? '/profile' : `/users/${comment.user.id}`}>
+      <Link
+        href={isActiveUser ? '/profile' : `/users/${comment.user.id}`}
+        aria-label={comment.user.displayName}
+      >
         <CachedImage
           type="avatar"
           src={comment.user.avatar}
@@ -201,13 +205,16 @@ const IssueComment = ({
                       <Field
                         as="textarea"
                         id="newMessage"
+                        aria-label={intl.formatMessage(messages.commenttext)}
                         name="newMessage"
                         className="h-24"
                       />
                       {errors.newMessage &&
                         touched.newMessage &&
                         typeof errors.newMessage === 'string' && (
-                          <div className="error">{errors.newMessage}</div>
+                          <div className="error" role="alert">
+                            {errors.newMessage}
+                          </div>
                         )}
                       <div className="mt-4 flex items-center justify-end space-x-2">
                         <Button

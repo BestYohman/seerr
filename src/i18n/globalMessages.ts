@@ -72,6 +72,14 @@ const globalMessages = defineMessages('i18n', {
   addToBlocklist: 'Add to Blocklist',
   removefromBlocklist: 'Remove from Blocklist',
   specials: 'Specials',
+  filter: 'Filter',
+  sortby: 'Sort By',
+  mediatype: 'Media Type',
+  search: 'Search',
+  resultsperpagelabel: 'Results per Page',
+  loadmore: 'Load More',
+  refresh: 'Refresh',
+  copy: 'Copy',
   notificationLocale: 'Notification Language',
 });
 

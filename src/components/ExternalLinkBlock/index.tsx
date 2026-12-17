@@ -11,7 +11,7 @@ import TvdbLogo from '@app/assets/services/tvdb.svg';
 import useLocale from '@app/hooks/useLocale';
 import useSettings from '@app/hooks/useSettings';
 import { MediaType } from '@server/constants/media';
-import { MediaServerType } from '@server/constants/server';
+import { MediaServerType, ServerType } from '@server/constants/server';
 
 type ExternalLinkType = 'movie' | 'tv' | 'person';
 
@@ -43,6 +43,14 @@ const ExternalLinkBlock = ({
           className="w-12 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label={
+            settings.currentSettings.mediaServerType === MediaServerType.PLEX
+              ? ServerType.PLEX
+              : settings.currentSettings.mediaServerType ===
+                  MediaServerType.EMBY
+                ? ServerType.EMBY
+                : ServerType.JELLYFIN
+          }
         >
           {settings.currentSettings.mediaServerType === MediaServerType.PLEX ? (
             <PlexLogo />
@@ -60,6 +68,7 @@ const ExternalLinkBlock = ({
           className="w-8 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="TMDB"
         >
           <TmdbLogo />
         </a>
@@ -70,6 +79,7 @@ const ExternalLinkBlock = ({
           className="w-9 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="TheTVDB"
         >
           <TvdbLogo />
         </a>
@@ -80,6 +90,7 @@ const ExternalLinkBlock = ({
           className="w-8 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="IMDb"
         >
           <ImdbLogo />
         </a>
@@ -90,6 +101,7 @@ const ExternalLinkBlock = ({
           className="w-8 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="IMDb"
         >
           <ImdbLogo />
         </a>
@@ -100,6 +112,7 @@ const ExternalLinkBlock = ({
           className="w-14 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="Rotten Tomatoes"
         >
           <RTLogo />
         </a>
@@ -112,6 +125,7 @@ const ExternalLinkBlock = ({
           className="w-8 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="Trakt"
         >
           <TraktLogo />
         </a>
@@ -135,6 +149,7 @@ const ExternalLinkBlock = ({
           className="w-8 opacity-50 transition duration-300 hover:opacity-100"
           target="_blank"
           rel="noreferrer"
+          aria-label="Letterboxd"
         >
           <LetterboxdLogo />
         </a>

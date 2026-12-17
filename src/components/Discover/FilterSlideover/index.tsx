@@ -221,6 +221,7 @@ const FilterSlideover = ({
         </span>
         <div className="relative z-0">
           <MultiRangeSlider
+            label={intl.formatMessage(messages.runtime)}
             min={0}
             max={400}
             onUpdateMin={(min) => {
@@ -260,6 +261,7 @@ const FilterSlideover = ({
         </span>
         <div className="relative z-0">
           <MultiRangeSlider
+            label={intl.formatMessage(messages.tmdbuserscore)}
             min={1}
             max={10}
             defaultMaxValue={
@@ -299,6 +301,7 @@ const FilterSlideover = ({
         </span>
         <div className="relative z-0">
           <MultiRangeSlider
+            label={intl.formatMessage(messages.tmdbuservotecount)}
             min={0}
             max={1000}
             defaultMaxValue={

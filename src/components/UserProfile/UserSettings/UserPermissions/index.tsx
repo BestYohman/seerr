@@ -53,9 +53,9 @@ const UserPermissions = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">
+          <h2 className="heading">
             {intl.formatMessage(messages.permissions)}
-          </h3>
+          </h2>
         </div>
         <Alert
           title={intl.formatMessage(messages.unauthorizedDescription)}
@@ -75,7 +75,7 @@ const UserPermissions = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.permissions)}</h3>
+        <h2 className="heading">{intl.formatMessage(messages.permissions)}</h2>
       </div>
       <Formik
         initialValues={{

@@ -11,6 +11,8 @@ const messages = defineMessages('components.QuotaSelector', {
   seasons: '{count, plural, one {season} other {seasons}}',
   days: '{count, plural, one {day} other {days}}',
   unlimited: 'Unlimited',
+  numberofrequests: 'Number of Requests',
+  numberofdays: 'Number of Days',
 });
 
 interface QuotaSelectorProps {
@@ -58,6 +60,7 @@ const QuotaSelector = ({
           quotaLimit: (
             <select
               id={limitFieldName}
+              aria-label={intl.formatMessage(messages.numberofrequests)}
               className="short inline"
               value={limitOverride ?? quotaLimit}
               onChange={(e) => setQuotaLimit(Number(e.target.value))}
@@ -76,6 +79,7 @@ const QuotaSelector = ({
           quotaDays: (
             <select
               id={dayFieldName}
+              aria-label={intl.formatMessage(messages.numberofdays)}
               className="short inline"
               value={dayOverride ?? quotaDays}
               onChange={(e) => setQuotaDays(Number(e.target.value))}
