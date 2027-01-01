@@ -63,6 +63,8 @@ pub struct Jellyfin {
     http: reqwest::Client,
     host: String,
     authorization: String,
+    server_type: MediaServerType,
+    user_id: Option<String>,
 }
 
 impl Jellyfin {
@@ -93,7 +95,151 @@ impl Jellyfin {
             http: http.clone(),
             host: host.trim_end_matches('/').to_string(),
             authorization,
+            server_type,
+            user_id: None,
         }
+    }
+
+    /// The client Seerr uses for scans: the server's API key, acting as the admin
+    pub fn for_settings(app: &crate::state::AppRef, admin_jellyfin_id: Option<String>) -> Self {
+        let mut client = Self::new(
+            &app.http,
+            &app.settings.jellyfin_host(),
+            Some(&app.settings.str("/jellyfin/apiKey")),
+            None,
+            app.settings.media_server(),
+        );
+        client.user_id = admin_jellyfin_id;
+        client
+    }
+
+    pub fn set_user_id(&mut self, id: Option<String>) {
+        self.user_id = id;
+    }
+
+    async fn get_json(&self, path: &str, query: &[(&str, &str)]) -> Result<Value, JellyfinError> {
+        let r = self
+            .request(reqwest::Method::GET, path)
+            .query(query)
+            .send()
+            .await
+            .map_err(|_| JellyfinError::ConnectionError)?;
+        if !r.status().is_success() {
+            return Err(JellyfinError::Unknown(r.status().as_u16()));
+        }
+        r.json().await.map_err(|_| JellyfinError::Unknown(500))
+    }
+
+    pub async fn system_info(&self) -> Result<Value, JellyfinError> {
+        self.get_json("/System/Info", &[]).await
+    }
+
+    pub async fn users(&self) -> Result<Vec<Value>, JellyfinError> {
+        Ok(self.get_json("/Users", &[]).await?.as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn user(&self) -> Result<Value, JellyfinError> {
+        let id = self.user_id.clone().unwrap_or_else(|| "Me".into());
+        self.get_json(&format!("/Users/{id}"), &[]).await
+    }
+
+    fn map_libraries(items: &Value) -> Vec<Value> {
+        const EXCLUDED: &[&str] = &["music", "books", "musicvideos", "homevideos", "boxsets"];
+        items
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter(|i| {
+                        i["Type"] == "CollectionFolder"
+                            && !EXCLUDED.contains(&i["CollectionType"].as_str().unwrap_or(""))
+                    })
+                    .map(|i| {
+                        json!({
+                            "key": i["Id"],
+                            "title": i["Name"],
+                            "type": if i["CollectionType"] == "movies" { "movie" } else { "show" },
+                            "agent": "jellyfin",
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The movie and series libraries, from the media folders or the admin's views
+    pub async fn libraries(&self) -> Vec<Value> {
+        if let Ok(folders) = self.get_json("/Library/MediaFolders", &[]).await {
+            return Self::map_libraries(&folders["Items"]);
+        }
+        let id = self.user_id.clone().unwrap_or_else(|| "Me".into());
+        match self.get_json(&format!("/Users/{id}/Views"), &[]).await {
+            Ok(views) => Self::map_libraries(&views["Items"]),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub async fn library_contents(&self, id: &str) -> Result<Vec<Value>, JellyfinError> {
+        let data = self
+            .get_json(
+                "/Items",
+                &[
+                    ("SortBy", "SortName"),
+                    ("SortOrder", "Ascending"),
+                    ("IncludeItemTypes", "Series,Movie,Others"),
+                    ("Recursive", "true"),
+                    ("StartIndex", "0"),
+                    ("ParentId", id),
+                    ("collapseBoxSetItems", "false"),
+                ],
+            )
+            .await?;
+        Ok(data["Items"]
+            .as_array()
+            .map(|l| l.iter().filter(|i| i["LocationType"] != "Virtual").cloned().collect())
+            .unwrap_or_default())
+    }
+
+    pub async fn recently_added(&self, id: &str) -> Result<Vec<Value>, JellyfinError> {
+        let user = self.user_id.clone().unwrap_or_else(|| "Me".into());
+        let data = if self.server_type == MediaServerType::Jellyfin {
+            self.get_json("/Items/Latest", &[("Limit", "12"), ("ParentId", id), ("userId", &user)]).await?
+        } else {
+            self.get_json(&format!("/Users/{user}/Items/Latest"), &[("Limit", "12"), ("ParentId", id)]).await?
+        };
+        Ok(data.as_array().cloned().unwrap_or_default())
+    }
+
+    /// One item with its provider ids and files; None when the server no longer has it
+    pub async fn item(&self, id: &str) -> Result<Option<Value>, JellyfinError> {
+        let data = self
+            .get_json("/Items", &[("ids", id), ("fields", "ProviderIds,MediaSources,Width,Height,IsHD,DateCreated")])
+            .await?;
+        Ok(data["Items"].get(0).cloned())
+    }
+
+    pub async fn seasons(&self, series_id: &str) -> Result<Vec<Value>, JellyfinError> {
+        let data = self.get_json(&format!("/Shows/{series_id}/Seasons"), &[]).await?;
+        Ok(data["Items"].as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn episodes(&self, series_id: &str, season_id: &str, media_info: bool) -> Result<Vec<Value>, JellyfinError> {
+        let mut query = vec![("seasonId", season_id)];
+        if media_info {
+            query.push(("fields", "MediaSources"));
+        }
+        let data = self.get_json(&format!("/Shows/{series_id}/Episodes"), &query).await?;
+        Ok(data["Items"]
+            .as_array()
+            .map(|l| {
+                l.iter()
+                    .filter(|i| {
+                        i["LocationType"] != "Virtual"
+                            && (i["SeasonId"].is_null() || i["SeasonId"] == season_id)
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default())
     }
 
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {

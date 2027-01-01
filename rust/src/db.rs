@@ -96,7 +96,10 @@ async fn prepare(db: &Db) -> Result<()> {
 
 /// Time as Seerr stores it in SQLite: `2026-12-17 21:04:46.000`
 pub fn now() -> String {
-    let now = time::OffsetDateTime::now_utc();
+    format_time(time::OffsetDateTime::now_utc())
+}
+
+pub fn format_time(now: time::OffsetDateTime) -> String {
     format!(
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}",
         now.year(),

@@ -138,4 +138,210 @@ impl PlexTv {
                     .any(|s| s.attribute("machineIdentifier") == Some(machine_id))
             })
     }
+
+    /// The servers on the account, for choosing one in the Plex settings
+    pub async fn devices(&self) -> anyhow::Result<Vec<Value>> {
+        let response = self.http
+            .get(format!("{PLEX_TV}/api/resources?includeHttps=1"))
+            .header("X-Plex-Token", &self.token)
+            .send()
+            .await?;
+        let xml = response.error_for_status()?.text().await?;
+        let doc = roxmltree::Document::parse(&xml)?;
+        let flag = |n: &roxmltree::Node, a: &str| n.attribute(a) == Some("1");
+        let date = |n: &roxmltree::Node, a: &str| {
+            n.attribute(a)
+                .and_then(|v| v.parse::<i64>().ok())
+                .and_then(|s| time::OffsetDateTime::from_unix_timestamp(s).ok())
+                .map(|t| serde_json::json!(crate::db::iso(&format!(
+                    "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+                    t.year(), t.month() as u8, t.day(), t.hour(), t.minute(), t.second()
+                ))))
+                .unwrap_or(Value::Null)
+        };
+        Ok(doc
+            .descendants()
+            .filter(|n| n.has_tag_name("Device"))
+            .map(|d| {
+                serde_json::json!({
+                    "name": d.attribute("name"),
+                    "product": d.attribute("product"),
+                    "productVersion": d.attribute("productVersion"),
+                    "platform": d.attribute("platform"),
+                    "platformVersion": d.attribute("platformVersion"),
+                    "device": d.attribute("device"),
+                    "clientIdentifier": d.attribute("clientIdentifier"),
+                    "createdAt": date(&d, "createdAt"),
+                    "lastSeenAt": date(&d, "lastSeenAt"),
+                    "provides": d.attribute("provides").unwrap_or("").split(',').collect::<Vec<_>>(),
+                    "owned": flag(&d, "owned"),
+                    "accessToken": d.attribute("accessToken"),
+                    "publicAddress": d.attribute("publicAddress"),
+                    "publicAddressMatches": flag(&d, "publicAddressMatches"),
+                    "httpsRequired": flag(&d, "httpsRequired"),
+                    "synced": flag(&d, "synced"),
+                    "relay": flag(&d, "relay"),
+                    "dnsRebindingProtection": flag(&d, "dnsRebindingProtection"),
+                    "natLoopbackSupported": flag(&d, "natLoopbackSupported"),
+                    "presence": flag(&d, "presence"),
+                    "ownerID": d.attribute("ownerID"),
+                    "home": flag(&d, "home"),
+                    "sourceTitle": d.attribute("sourceTitle"),
+                    "connection": d.children().filter(|c| c.has_tag_name("Connection")).map(|c| serde_json::json!({
+                        "protocol": c.attribute("protocol"),
+                        "address": c.attribute("address"),
+                        "port": c.attribute("port").and_then(|p| p.parse::<i64>().ok()),
+                        "uri": c.attribute("uri"),
+                        "local": flag(&c, "local"),
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect())
+    }
+
+    /// Plex users shared on the main account, for importing them
+    pub async fn users(&self) -> anyhow::Result<Vec<Value>> {
+        let xml = self.http
+            .get(format!("{PLEX_TV}/api/users"))
+            .header("X-Plex-Token", &self.token)
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
+        let doc = roxmltree::Document::parse(&xml)?;
+        Ok(doc
+            .descendants()
+            .filter(|n| n.has_tag_name("User"))
+            .map(|u| {
+                let attrs: serde_json::Map<String, Value> = u.attributes().map(|a| (a.name().to_string(), Value::from(a.value()))).collect();
+                let servers: Vec<Value> = u
+                    .children()
+                    .filter(|c| c.has_tag_name("Server"))
+                    .map(|s| Value::Object(s.attributes().map(|a| (a.name().to_string(), Value::from(a.value()))).collect()))
+                    .collect();
+                serde_json::json!({ "$": attrs, "Server": servers })
+            })
+            .collect())
+    }
+
+    async fn watchlist_item(&self, item: &Value) -> Option<Value> {
+        let key = item["ratingKey"].as_str()?;
+        let store = crate::cache::get("plextv");
+        let cache_key = format!("discover/library/metadata/{key}");
+        let detail = match store.get(&cache_key) {
+            Some(v) => v,
+            None => {
+                let r = self.http
+                    .get(format!("https://discover.provider.plex.tv/library/metadata/{key}"))
+                    .header("X-Plex-Token", &self.token)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await
+                    .ok()?;
+                if !r.status().is_success() {
+                    return None;
+                }
+                let v: Value = r.json().await.ok()?;
+                store.set(&cache_key, v.clone());
+                v
+            }
+        };
+        let metadata = detail["MediaContainer"]["Metadata"].get(0).or_else(|| detail["MediaContainer"]["Video"].get(0))?;
+        let guid = |prefix: &str| {
+            metadata["Guid"].as_array().and_then(|l| {
+                l.iter()
+                    .filter_map(|g| g["id"].as_str())
+                    .find(|id| id.starts_with(prefix))
+                    .and_then(|id| id.split("//").nth(1))
+                    .and_then(|n| n.parse::<i64>().ok())
+            })
+        };
+        let tmdb = guid("tmdb").unwrap_or(0);
+        if tmdb == 0 {
+            return None;
+        }
+        Some(serde_json::json!({
+            "ratingKey": metadata["ratingKey"],
+            "tmdbId": tmdb,
+            "tvdbId": guid("tvdb"),
+            "title": metadata["title"],
+            "type": metadata["type"],
+        }))
+    }
+
+    /// The Plex watchlist, with TMDB ids
+    pub async fn watchlist(&self, offset: i64, size: i64) -> Value {
+        let store = crate::cache::get("plexwatchlist");
+        let mut cached = store.get(&self.token);
+        let mut request = self.http
+            .get("https://discover.provider.plex.tv/library/sections/watchlist/all")
+            .query(&[("X-Plex-Container-Start", offset.to_string()), ("X-Plex-Container-Size", size.to_string())])
+            .header("X-Plex-Token", &self.token)
+            .header("Accept", "application/json");
+        if let Some(etag) = cached.as_ref().and_then(|c| c["etag"].as_str()) {
+            request = request.header("If-None-Match", etag);
+        }
+        match request.send().await {
+            Ok(r) if r.status().is_success() => {
+                let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+                if let Ok(body) = r.json::<Value>().await {
+                    if body["MediaContainer"].is_object() {
+                        let c = serde_json::json!({ "etag": etag, "response": body });
+                        store.set(&self.token, c.clone());
+                        cached = Some(c);
+                    }
+                }
+            }
+            Ok(r) if r.status().as_u16() == 304 => {}
+            _ => return serde_json::json!({ "offset": offset, "size": size, "totalSize": 0, "items": [] }),
+        }
+        let container = cached.as_ref().map(|c| c["response"]["MediaContainer"].clone()).unwrap_or(Value::Null);
+        let items = container["Metadata"].as_array().or(container["Video"].as_array()).cloned().unwrap_or_default();
+        let mut details = Vec::new();
+        for chunk in items.chunks(5) {
+            let found = futures_join(chunk.iter().map(|i| self.watchlist_item(i)).collect()).await;
+            details.extend(found.into_iter().flatten());
+        }
+        serde_json::json!({
+            "offset": offset,
+            "size": size,
+            "totalSize": container["totalSize"].as_i64().unwrap_or(0),
+            "items": details,
+        })
+    }
+
+    /// Whether the token still works
+    pub async fn ping(&self) -> anyhow::Result<()> {
+        let v: Value = self.http
+            .get(format!("{PLEX_TV}/api/v2/ping"))
+            .header("X-Plex-Token", &self.token)
+            .header("X-Plex-Client-Identifier", uuid::Uuid::new_v4().to_string())
+            .header("Accept", "application/json")
+            .send()
+            .await?
+            .json()
+            .await?;
+        if v["pong"].as_bool() != Some(true) {
+            anyhow::bail!("No pong response");
+        }
+        Ok(())
+    }
+}
+
+/// Runs futures at the same time and waits for all of them
+pub async fn futures_join<T>(futures: Vec<impl std::future::Future<Output = T>>) -> Vec<T> {
+    let mut handles = Vec::new();
+    for f in futures {
+        handles.push(f);
+    }
+    let mut out = Vec::new();
+    // Polled together
+    let joined = futures_util_join_all(handles).await;
+    out.extend(joined);
+    out
+}
+
+async fn futures_util_join_all<T>(futures: Vec<impl std::future::Future<Output = T>>) -> Vec<T> {
+    futures::future::join_all(futures).await
 }
