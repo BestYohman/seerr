@@ -296,6 +296,18 @@ pub async fn send(
     pgp_key: Option<&str>,
 ) -> anyhow::Result<()> {
     let o = app.settings.value("/notifications/agents/email/options");
+    send_with(app, &o, to, subject, html, pgp_key).await
+}
+
+/// Sends one email with these SMTP options
+pub async fn send_with(
+    app: &AppRef,
+    o: &Value,
+    to: &str,
+    subject: &str,
+    html: &str,
+    pgp_key: Option<&str>,
+) -> anyhow::Result<()> {
     let from: Address = o["emailFrom"].as_str().unwrap_or("").parse()?;
     let sender = o["senderName"]
         .as_str()
@@ -333,7 +345,7 @@ pub async fn send(
             ),
         }
     }
-    transport(app, &o)?.send_raw(&envelope, &bytes).await?;
+    transport(app, o)?.send_raw(&envelope, &bytes).await?;
     Ok(())
 }
 
@@ -506,7 +518,7 @@ fn build(
     None
 }
 
-async fn send_to(app: &AppRef, kind: Kind, p: &Payload, user: &User) -> bool {
+async fn send_to(app: &AppRef, kind: Kind, p: &Payload, user: &User, options: &Value) -> bool {
     if !looks_like_email(&user.email) {
         tracing::warn!(
             label = "Notifications",
@@ -526,7 +538,7 @@ async fn send_to(app: &AppRef, kind: Kind, p: &Payload, user: &User) -> bool {
         "Sending email notification to {}",
         user.email
     );
-    match send(app, &user.email, &subject, &html, key.as_deref()).await {
+    match send_with(app, options, &user.email, &subject, &html, key.as_deref()).await {
         Ok(()) => true,
         Err(e) => {
             tracing::error!(
@@ -538,12 +550,18 @@ async fn send_to(app: &AppRef, kind: Kind, p: &Payload, user: &User) -> bool {
     }
 }
 
-pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) {
+pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) -> bool {
+    let options = app.settings.value("/notifications/agents/email/options");
+    agent_with(app, kind, p, &options).await
+}
+
+/// The email agent with these SMTP options (the saved ones, or ones being tested)
+pub async fn agent_with(app: &AppRef, kind: Kind, p: &Payload, options: &Value) -> bool {
     if let Some(user) = &p.notify_user
         && user_wants(user, "email", kind).unwrap_or(true)
-        && !send_to(app, kind, p, user).await
+        && !send_to(app, kind, p, user, options).await
     {
-        return;
+        return false;
     }
     if p.notify_admin {
         let users = all_users(app).await;
@@ -552,9 +570,10 @@ pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) {
             .filter(|u| {
                 user_wants(u, "email", kind).unwrap_or(true) && should_send_admin(kind, u, p)
             })
-            .map(|u| send_to(app, kind, p, u));
+            .map(|u| send_to(app, kind, p, u, options));
         futures::future::join_all(sends).await;
     }
+    true
 }
 
 /// The email a new local account gets, with its password

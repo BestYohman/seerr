@@ -1,5 +1,6 @@
 //! Radarr and Sonarr, which share most of their API (version 3).
 
+use crate::http::SendNode;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 
@@ -83,7 +84,7 @@ impl Servarr {
 
     async fn send(&self, request: reqwest::RequestBuilder, what: &str) -> Result<Value> {
         let response = request
-            .send()
+            .send_node()
             .await
             .map_err(|e| anyhow!("[{}] Failed to {what}: {e}", self.name))?;
         let status = response.status();
@@ -334,7 +335,7 @@ impl Servarr {
         let response = self
             .request(reqwest::Method::DELETE, &format!("/movie/{id}"))
             .query(&[("deleteFiles", "true"), ("addImportExclusion", "false")])
-            .send()
+            .send_node()
             .await?;
         if !response.status().is_success() && response.status().as_u16() != 404 {
             bail!("[Radarr] Failed to remove movie: {}", response.status());
@@ -542,7 +543,7 @@ impl Servarr {
         let response = self
             .request(reqwest::Method::DELETE, &format!("/series/{id}"))
             .query(&[("deleteFiles", "true"), ("addImportExclusion", "false")])
-            .send()
+            .send_node()
             .await?;
         if !response.status().is_success() && response.status().as_u16() != 404 {
             bail!("[Sonarr] Failed to remove series: {}", response.status());

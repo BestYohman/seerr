@@ -23,7 +23,7 @@ pub async fn respond_signed_in(
     user: &User,
     body: Value,
 ) -> ApiResult {
-    let strict = app.settings.bool("/network/csrfProtection");
+    let strict = crate::state::csrf_protection(app);
     let id = session::create(&app.db, user.id, viewer.secure, strict).await?;
     let cookie = session::set_cookie(
         &app.settings.str("/sessionSecret"),

@@ -48,7 +48,7 @@ fn server_name(server: MediaServerType) -> &'static str {
 fn language_picker(ctx: &Ctx) -> Markup {
     let lang = ctx.lang();
     html! {
-        form method="post" action="/locale" class="flex items-center gap-2 rounded-md bg-gray-800/80 p-2" {
+        form method="post" action="/locale" class="flex items-center gap-2 rounded-md bg-gray-800/80 p-2" { (ctx.csrf_field())
             input type="hidden" name="back" value={ (ctx.path) @if !ctx.query.is_empty() { "?" (ctx.query) } };
             label for="language" class="sr-only" { (t!(lang, "components.Layout.LanguagePicker.displaylanguage")) }
             (icons::solid(solid::LANGUAGE, "h-5 w-5 text-gray-300"))
@@ -88,7 +88,7 @@ fn jellyfin_form(ctx: &Ctx, form: &Form_, server: MediaServerType) -> Markup {
         )
     };
     html! {
-        form method="post" action="/login/jellyfin" data-form-type="login" {
+        form method="post" action="/login/jellyfin" data-form-type="login" { (ctx.csrf_field())
             input type="hidden" name="next" value=(form.next);
             h1 class="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200" {
                 (t!(lang, "components.Login.loginwithapp", appName = name))
@@ -142,7 +142,7 @@ fn local_form(ctx: &Ctx, form: &Form_) -> Markup {
     let reset = !settings.str("/main/applicationUrl").is_empty()
         && settings.bool("/notifications/agents/email/enabled");
     html! {
-        form method="post" action="/login/local" data-form-type="login" {
+        form method="post" action="/login/local" data-form-type="login" { (ctx.csrf_field())
             input type="hidden" name="next" value=(form.next);
             h1 class="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200" {
                 (t!(lang, "components.Login.loginwithapp", appName = settings.application_title()))
@@ -313,7 +313,7 @@ pub async fn page(ctx: Ctx) -> Response {
 }
 
 async fn signed_in(ctx: &Ctx, user: &User, next: &str) -> Response {
-    let strict = ctx.app.settings.bool("/network/csrfProtection");
+    let strict = crate::state::csrf_protection(&ctx.app);
     match session::create(&ctx.app.db, user.id, ctx.viewer.secure, strict).await {
         Ok(id) => {
             let cookie = session::set_cookie(
@@ -503,7 +503,7 @@ pub async fn quick_connect_page(ctx: Ctx) -> Response {
                     p class="my-6 font-mono text-4xl font-bold tracking-widest text-white" aria-describedby="qc-instructions" {
                         (code)
                     }
-                    form method="post" action="/login/quickconnect" data-quickconnect {
+                    form method="post" action="/login/quickconnect" data-quickconnect { (ctx.csrf_field())
                         input type="hidden" name="secret" value=(secret);
                         p class="sr-only" role="status" data-quickconnect-status {}
                         button type="submit" class={ (ui::button(Kind::Primary, Size::Medium)) " w-full" } {

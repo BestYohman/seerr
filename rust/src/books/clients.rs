@@ -1,5 +1,6 @@
 //! Listenarr (the audiobook manager) and Audiobookshelf (the audiobook player).
 
+use crate::http::SendNode;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 
@@ -67,10 +68,11 @@ impl Listenarr {
 
     /// The answer, None for 404, or an error that keeps Listenarr's own message
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<Option<Value>> {
-        let response = request.send().await.map_err(|e| {
+        let response = request.send_node().await.map_err(|e| {
             anyhow!(ListenarrFailure {
                 status: None,
                 message: None,
+                code: e.code,
                 text: e.to_string()
             })
         })?;
@@ -86,7 +88,8 @@ impl Listenarr {
             bail!(ListenarrFailure {
                 status: Some(status),
                 message,
-                text: format!("Request failed with status code {status}")
+                text: format!("Request failed with status code {status}"),
+                code: Some("ERR_BAD_REQUEST"),
             });
         }
         Ok(Some(if text.is_empty() {
@@ -286,7 +289,8 @@ impl Listenarr {
             Ok(None) => bail!(ListenarrFailure {
                 status: Some(404),
                 message: None,
-                text: "Request failed with status code 404".into()
+                text: "Request failed with status code 404".into(),
+                code: Some("ERR_BAD_REQUEST"),
             }),
             Err(e) => {
                 if let Ok(Some(added)) = self.library_book(asin).await {
@@ -322,7 +326,7 @@ impl Listenarr {
                 )
                 .json(&json!({ "audiobookId": id }));
             tokio::spawn(async move {
-                let _ = request.send().await;
+                let _ = request.send_node().await;
             });
         }
         book["monitored"] = json!(true);
@@ -336,6 +340,8 @@ pub struct ListenarrFailure {
     pub status: Option<u16>,
     pub message: Option<String>,
     pub text: String,
+    /// Node's error code when nothing answered, such as ECONNREFUSED
+    pub code: Option<&'static str>,
 }
 
 impl std::fmt::Display for ListenarrFailure {
@@ -371,14 +377,15 @@ impl Audiobookshelf {
             .query(query)
             .bearer_auth(&self.api_key)
             .timeout(std::time::Duration::from_secs(AUDIOBOOKSHELF_TIMEOUT))
-            .send()
+            .send_node()
             .await?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
             bail!(ListenarrFailure {
                 status: Some(status),
                 message: None,
-                text: format!("Request failed with status code {status}")
+                text: format!("Request failed with status code {status}"),
+                code: Some("ERR_BAD_REQUEST"),
             });
         }
         Ok(response.json().await?)

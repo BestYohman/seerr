@@ -1,5 +1,6 @@
 //! Ratings from Rotten Tomatoes (its search service) and IMDb (through Radarr's proxy).
 
+use crate::http::{SendNode, StatusNode};
 use anyhow::Result;
 use serde_json::{Value, json};
 
@@ -137,9 +138,9 @@ async fn rt_search(
                 ])
                 .header("x-algolia-usertoken", client_id)
                 .json(&body)
-                .send()
+                .send_node()
                 .await?
-                .error_for_status()?
+                .error_for_status_node()?
                 .json()
                 .await?;
             store.set(&key, v.clone());

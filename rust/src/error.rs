@@ -13,6 +13,9 @@ pub enum ApiError {
     Error(StatusCode, String),
     /// Anything else, as it should be sent
     Body(StatusCode, Value),
+    /// Express's own plain error page, for the few routes where Seerr passes
+    /// an error Express cannot send (a status written as text, such as '404')
+    ExpressPage,
 }
 
 impl ApiError {
@@ -43,6 +46,23 @@ impl ApiError {
         )
     }
 
+    /// An address the API does not have, as Seerr's API check answers it
+    pub fn no_such_path(path: &str) -> Self {
+        ApiError::Body(
+            StatusCode::NOT_FOUND,
+            json!({ "message": "not found", "errors": [{ "path": path, "message": "not found" }] }),
+        )
+    }
+
+    /// A method an address does not take, as Seerr's API check answers it
+    pub fn wrong_method(method: &str, path: &str) -> Self {
+        let message = format!("{method} method not allowed");
+        ApiError::Body(
+            StatusCode::METHOD_NOT_ALLOWED,
+            json!({ "message": message, "errors": [{ "path": path, "message": message }] }),
+        )
+    }
+
     /// A missing part of a request, as Seerr's API check words it
     pub fn required(location: &str, property: &str) -> Self {
         ApiError::Body(
@@ -69,6 +89,16 @@ impl IntoResponse for ApiError {
             ApiError::Message(s, m) => (s, Json(json!({ "message": m }))).into_response(),
             ApiError::Error(s, m) => (s, Json(json!({ "error": m }))).into_response(),
             ApiError::Body(s, b) => (s, Json(b)).into_response(),
+            ApiError::ExpressPage => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                [
+                    ("content-security-policy", "default-src 'none'"),
+                    ("x-content-type-options", "nosniff"),
+                    ("content-type", "text/html; charset=utf-8"),
+                ],
+                "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Internal Server Error</pre>\n</body>\n</html>\n",
+            )
+                .into_response(),
         }
     }
 }

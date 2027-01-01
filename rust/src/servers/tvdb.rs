@@ -1,6 +1,7 @@
 //! TheTVDB, used instead of TMDB for series seasons when chosen in the settings.
 //! Details still come from TMDB; TVDB gives the seasons and episodes.
 
+use crate::http::{SendNode, StatusNode};
 use anyhow::{Result, anyhow};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -72,9 +73,9 @@ pub async fn login(http: &reqwest::Client, pin: Option<&str>) -> Result<String> 
     let response: Value = http
         .post(format!("{BASE}/login"))
         .json(&body)
-        .send()
+        .send_node()
         .await?
-        .error_for_status()?
+        .error_for_status_node()?
         .json()
         .await?;
     response["data"]["token"]
@@ -127,9 +128,9 @@ impl Tvdb {
             .get(format!("{BASE}{path}"))
             .query(query)
             .bearer_auth(token)
-            .send()
+            .send_node()
             .await?
-            .error_for_status()?
+            .error_for_status_node()?
             .json()
             .await?;
         store.set_for(&key, v.clone(), TTL);

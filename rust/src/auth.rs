@@ -91,8 +91,8 @@ pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 /// Finds out who is asking before any route runs, and keeps their session going
 pub async fn resolve(State(app): State<AppRef>, mut request: Request, next: Next) -> Response {
     let headers = request.headers();
-    let trust_proxy = app.settings.bool("/network/trustProxy");
-    let strict = app.settings.bool("/network/csrfProtection");
+    let trust_proxy = crate::state::trust_proxy(&app);
+    let strict = crate::state::csrf_protection(&app);
     let secure = trust_proxy
         && headers
             .get("x-forwarded-proto")

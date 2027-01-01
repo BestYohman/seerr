@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Local};
 use serde_json::{Value, json};
 
 use crate::settings::MediaServerType;
@@ -317,7 +317,7 @@ fn job_json(s: &Scheduled) -> Value {
         "type": s.job.kind(),
         "interval": s.job.interval(),
         "cronSchedule": s.schedule,
-        "nextExecutionTime": s.next.map(|n| n.with_timezone(&Utc).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()),
+        "nextExecutionTime": s.next.map(|n| n.with_timezone(&chrono::Local).format("%Y-%m-%dT%H:%M:%S%.3f%:z").to_string()),
         "running": s.job.running(),
     })
 }

@@ -1,6 +1,7 @@
 //! Jellyfin and Emby, which share one API. This part signs people in; the library
 //! scan adds to it.
 
+use crate::http::SendNode;
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -121,7 +122,7 @@ impl Jellyfin {
         let r = self
             .request(reqwest::Method::GET, path)
             .query(query)
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if !r.status().is_success() {
@@ -301,7 +302,7 @@ impl Jellyfin {
             if let (true, Some(ip)) = (forward, client_ip) {
                 r = r.header("X-Forwarded-For", ip);
             }
-            r.send()
+            r.send_node()
         };
 
         match attempt(true).await {
@@ -327,7 +328,7 @@ impl Jellyfin {
     pub async fn server_name(&self) -> Result<String, JellyfinError> {
         let r = self
             .request(reqwest::Method::GET, "/System/Info/Public")
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if !r.status().is_success() {
@@ -341,7 +342,7 @@ impl Jellyfin {
     pub async fn create_api_token(&self, app_name: &str) -> Result<String, JellyfinError> {
         let created = self
             .request(reqwest::Method::POST, &format!("/Auth/Keys?App={app_name}"))
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if !created.status().is_success() {
@@ -349,7 +350,7 @@ impl Jellyfin {
         }
         let keys: Value = self
             .request(reqwest::Method::GET, "/Auth/Keys")
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?
             .json()
@@ -373,7 +374,7 @@ impl Jellyfin {
         let r = self
             .request(reqwest::Method::DELETE, "/Devices")
             .query(&[("Id", device_id)])
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if r.status().is_success() {
@@ -386,7 +387,7 @@ impl Jellyfin {
     pub async fn quick_connect_initiate(&self) -> Result<Value, JellyfinError> {
         let r = self
             .request(reqwest::Method::POST, "/QuickConnect/Initiate")
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if !r.status().is_success() {
@@ -399,7 +400,7 @@ impl Jellyfin {
         let r = self
             .request(reqwest::Method::GET, "/QuickConnect/Connect")
             .query(&[("Secret", secret)])
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         if !r.status().is_success() {
@@ -415,7 +416,7 @@ impl Jellyfin {
         let r = self
             .request(reqwest::Method::POST, "/Users/AuthenticateWithQuickConnect")
             .json(&json!({ "Secret": secret }))
-            .send()
+            .send_node()
             .await
             .map_err(|_| JellyfinError::ConnectionError)?;
         match r.status().as_u16() {

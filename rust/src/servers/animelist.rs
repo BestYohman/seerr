@@ -1,6 +1,7 @@
 //! The Anime-Lists mapping from AniDB to TVDB, TMDB and IMDb, which Plex's anime
 //! agents need. Downloaded once a day to config/anime-list.xml, as Seerr does.
 
+use crate::http::{SendNode, StatusNode};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -156,9 +157,9 @@ pub async fn sync(http: &reqwest::Client, config: &Path) -> Result<()> {
     }
     let bytes = http
         .get(MAPPING_URL)
-        .send()
+        .send_node()
         .await?
-        .error_for_status()?
+        .error_for_status_node()?
         .bytes()
         .await?;
     tokio::fs::write(&path, &bytes).await?;

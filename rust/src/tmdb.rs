@@ -1,6 +1,7 @@
 //! The Movie Database, with Seerr's key, caches and fallbacks. Answers are kept as
 //! TMDB sends them; `models` turns them into Seerr's shapes.
 
+use crate::http::SendNode;
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
@@ -10,6 +11,15 @@ use tokio::sync::Semaphore;
 use crate::cache;
 
 const BASE: &str = "https://api.themoviedb.org/3";
+
+/// TMDB's address. Test builds can point it at a stand-in with TMDB_TEST_URL.
+fn base() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(url) = std::env::var("TMDB_TEST_URL") {
+        return url;
+    }
+    BASE.to_string()
+}
 const API_KEY: &str = "431a8708161bcd1f1fbe7536137e61ed";
 const DEFAULT_TTL: u64 = 21600;
 const TV_DETAILS_TTL: u64 = 43200;
@@ -121,7 +131,7 @@ impl Tmdb {
             .filter_map(|(k, v)| v.map(|v| (k, v)))
             .collect();
         params.sort_by(|a, b| a.0.cmp(b.0));
-        let key = format!("{BASE}{path}{}", serde_json::to_string(&params)?);
+        let key = format!("{}{path}{}", base(), serde_json::to_string(&params)?);
         let store = cache::get(if scan { "tmdbscan" } else { "tmdb" });
         if let Some(v) = store.get(&key) {
             return Ok(v);
@@ -131,9 +141,9 @@ impl Tmdb {
         query.extend(params.iter().cloned());
         let response = self
             .http
-            .get(format!("{BASE}{path}"))
+            .get(format!("{}{path}", base()))
             .query(&query)
-            .send()
+            .send_node()
             .await?;
         let status = response.status();
         if !status.is_success() {

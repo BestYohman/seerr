@@ -1,5 +1,6 @@
 //! Tautulli: who watched what on Plex.
 
+use crate::http::{SendNode, StatusNode};
 use anyhow::{Result, anyhow};
 use serde_json::Value;
 
@@ -36,11 +37,11 @@ impl Tautulli {
             .http
             .get(format!("{}/api/v2", self.base))
             .query(&query)
-            .send()
+            .send_node()
             .await
             .map_err(|e| anyhow!("[Tautulli] Failed to fetch {what}: {e}"))?;
         let body: Value = response
-            .error_for_status()
+            .error_for_status_node()
             .map_err(|e| anyhow!("[Tautulli] Failed to fetch {what}: {e}"))?
             .json()
             .await?;

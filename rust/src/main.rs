@@ -24,6 +24,8 @@ mod db;
 mod downloads;
 mod entity;
 mod error;
+mod gate;
+mod http;
 mod i18n;
 mod icons;
 mod imageproxy;
@@ -61,6 +63,14 @@ fn config_directory() -> PathBuf {
 }
 
 pub fn router(app: AppRef) -> Router {
+    // Body reading, CSRF and the API check run first, before routing, so the
+    // address they settle on is the one that gets routed
+    Router::new()
+        .fallback_service(routes(app.clone()))
+        .layer(from_fn_with_state(app, gate::gate))
+}
+
+fn routes(app: AppRef) -> Router {
     Router::new()
         .nest("/api/v1", api::router())
         .route("/api/v1/", get(api::root))
@@ -80,17 +90,22 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
     let _logs = logging::init(&config);
     tracing::info!("Starting Seerr version {}", state::version());
 
-    let settings = settings::Settings::load(&config).await?;
     let db = db::open(&config).await?;
+    let http = state::http_client();
+    let settings = settings::Settings::load(&config, &db, &http).await?;
     i18n::init();
+    let _ = state::STARTUP_NETWORK.set(state::StartupNetwork {
+        trust_proxy: settings.bool("/network/trustProxy"),
+        csrf_protection: settings.bool("/network/csrfProtection"),
+    });
     let app: AppRef = Arc::new(AppState {
         settings,
         db,
-        http: state::http_client(),
+        http,
         config,
         restart_required: AtomicBool::new(false),
     });
-    settings_migrations::run_online(&app).await;
+    tracing::info!(label = "Notifications", "Registered notification agents");
     if user::User::count(&app.db).await.unwrap_or(0) > 0 {
         jobs::start(&app);
     } else {
@@ -119,7 +134,7 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
         .unwrap_or(5055);
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
-    tracing::info!("Server ready on port {port}");
+    tracing::info!(label = "Server", "Server ready on port {port}");
     axum::serve(
         listener,
         router(app).into_make_service_with_connect_info::<SocketAddr>(),

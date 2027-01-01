@@ -1,6 +1,7 @@
 //! Seerr's image cache, with the same folders and file names in config/cache/images,
 //! so both versions share it. Used for avatars and, when turned on, TMDB pictures.
 
+use crate::http::SendNode;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -190,7 +191,7 @@ impl ImageProxy {
         for (name, value) in &self.headers {
             request = request.header(name, value);
         }
-        let response = request.send().await?;
+        let response = request.send_node().await?;
         if !response.status().is_success() {
             bail!("the image answered {}", response.status());
         }

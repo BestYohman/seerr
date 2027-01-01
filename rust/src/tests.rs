@@ -243,8 +243,14 @@ async fn public_settings_have_seerrs_names() {
         body,
         r#"{"version":"develop-local","commitTag":"local","restartRequired":false}"#
     );
-    let (_, _, body) = call(&app, get("/api/v1/")).await;
+    let (_, _, body) = call(&app, get("/api/v1")).await;
     assert_eq!(body, r#"{"api":"Seerr API","version":"1.0"}"#);
+    let (status, _, body) = call(&app, get("/api/v1/")).await;
+    assert_eq!(status, 404);
+    assert_eq!(
+        body,
+        r#"{"message":"not found","errors":[{"path":"/api/v1/","message":"not found"}]}"#
+    );
 }
 
 #[tokio::test]

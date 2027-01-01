@@ -335,7 +335,7 @@ fn user_menu(ctx: &Ctx) -> Markup {
                         li { a href=(requests_href) class=(item) { (icons::line(outline::CLOCK, "mr-2 inline h-5 w-5")) span { (t!(lang, "components.Layout.UserDropdown.requests")) } } }
                         li { a href="/profile/settings" class=(item) { (icons::solid(solid::COG, "mr-2 inline h-5 w-5")) span { (t!(lang, "components.Layout.UserDropdown.settings")) } } }
                         li {
-                            form method="post" action="/logout" {
+                            form method="post" action="/logout" { (ctx.csrf_field())
                                 button type="submit" class={ (item) " w-full" } {
                                     (icons::line(outline::ARROW_LEFT_ON_RECTANGLE, "mr-2 inline h-5 w-5"))
                                     span { (t!(lang, "components.Layout.UserDropdown.signout")) }

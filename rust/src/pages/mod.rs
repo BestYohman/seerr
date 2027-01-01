@@ -138,6 +138,8 @@ pub struct Ctx {
     pub path: String,
     pub query: String,
     pub headers: HeaderMap,
+    /// The CSRF token for forms, when that protection is on
+    pub csrf: Option<String>,
 }
 
 impl FromRequestParts<AppRef> for Ctx {
@@ -151,11 +153,24 @@ impl FromRequestParts<AppRef> for Ctx {
             path: parts.uri.path().to_string(),
             query: parts.uri.query().unwrap_or("").to_string(),
             headers: parts.headers.clone(),
+            csrf: parts
+                .extensions
+                .get::<crate::gate::CsrfToken>()
+                .map(|t| t.0.clone()),
         })
     }
 }
 
 impl Ctx {
+    /// The hidden field every form sends, so CSRF protection lets it through
+    pub fn csrf_field(&self) -> maud::Markup {
+        maud::html! {
+            @if let Some(token) = &self.csrf {
+                input type="hidden" name="_csrf" value=(token);
+            }
+        }
+    }
+
     pub fn lang(&self) -> &str {
         &self.viewer.locale
     }
@@ -203,7 +218,7 @@ impl Ctx {
         let host = self
             .headers
             .get("x-forwarded-host")
-            .filter(|_| self.app.settings.bool("/network/trustProxy"))
+            .filter(|_| crate::state::trust_proxy(&self.app))
             .or_else(|| self.headers.get(HOST))
             .and_then(|v| v.to_str().ok())
             .unwrap_or("localhost:5055");

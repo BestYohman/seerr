@@ -1,5 +1,6 @@
 //! Signing in, shared by the pages and the API, with the same rules as Seerr.
 
+use crate::http::SendNode;
 use std::sync::Arc;
 
 use base64::Engine;
@@ -502,7 +503,7 @@ pub async fn check_avatar_changed(app: &AppRef, user: &mut User) -> bool {
         return false;
     };
     let url = jellyfin_avatar_url(app, &jellyfin_id);
-    let Ok(head) = app.http.head(&url).send().await else {
+    let Ok(head) = app.http.head(&url).send_node().await else {
         return false;
     };
     if head.status().as_u16() != 200 {

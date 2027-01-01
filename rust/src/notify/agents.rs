@@ -2,6 +2,7 @@
 //! Discord, Email, Gotify, ntfy, Pushbullet, Pushover, Slack, Telegram,
 //! Webhook and Web Push, as in Seerr.
 
+use crate::http::SendNode;
 use serde_json::{Map, Value, json};
 
 use super::{Kind, Payload, has_type, should_send_admin};
@@ -21,7 +22,7 @@ pub async fn send_all(app: &AppRef, kind: Kind, payload: &Payload) {
             .as_str()
             .is_some_and(|v| !v.is_empty())
     };
-    let mut tasks: Vec<futures::future::BoxFuture<'_, ()>> = Vec::new();
+    let mut tasks: Vec<futures::future::BoxFuture<'_, bool>> = Vec::new();
     if on("discord") && opt("discord", "webhookUrl") {
         tasks.push(Box::pin(async {
             discord(app, kind, payload, &agents["discord"]).await
@@ -228,7 +229,7 @@ async fn post(app: &AppRef, url: &str, body: &Value, headers: &[(&str, String)])
     for (k, v) in headers {
         request = request.header(*k, v);
     }
-    match request.send().await {
+    match request.send_node().await {
         Ok(r) if r.status().is_success() => true,
         Ok(r) => {
             tracing::error!(
@@ -346,9 +347,9 @@ pub fn discord_embed(app: &AppRef, kind: Kind, p: &Payload, lang: &str) -> Value
     Value::Object(embed)
 }
 
-async fn discord(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn discord(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     if !system_wants(s, kind, p) {
-        return;
+        return true;
     }
     let o = &s["options"];
     let mut mentions: Vec<String> = Vec::new();
@@ -404,7 +405,7 @@ async fn discord(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
             label = "Notifications",
             "Error sending Discord notification: the webhook URL is not valid"
         );
-        return;
+        return false;
     };
     if let Some(thread) = o["webhookThreadId"].as_str().filter(|t| !t.is_empty()) {
         url.query_pairs_mut().append_pair("thread_id", thread);
@@ -428,14 +429,14 @@ async fn discord(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         "Sending Discord notification: {}",
         p.subject
     );
-    post(app, url.as_str(), &body, &[]).await;
+    post(app, url.as_str(), &body, &[]).await
 }
 
 // Gotify
 
-async fn gotify(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn gotify(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     if !system_wants(s, kind, p) {
-        return;
+        return true;
     }
     let o = &s["options"];
     let lang = locale(app, o["locale"].as_str());
@@ -505,7 +506,7 @@ async fn gotify(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         o["url"].as_str().unwrap_or(""),
         o["token"].as_str().unwrap_or("")
     );
-    post(app, &url, &body, &[]).await;
+    post(app, &url, &body, &[]).await
 }
 
 // ntfy
@@ -521,9 +522,9 @@ fn ntfy_escape(text: &str) -> String {
     out
 }
 
-async fn ntfy(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn ntfy(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     if !system_wants(s, kind, p) {
-        return;
+        return true;
     }
     let o = &s["options"];
     let lang = locale(app, o["locale"].as_str());
@@ -614,7 +615,7 @@ async fn ntfy(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
             format!("Bearer {}", o["token"].as_str().unwrap_or("")),
         ));
     }
-    post(app, o["url"].as_str().unwrap_or(""), &body, &headers).await;
+    post(app, o["url"].as_str().unwrap_or(""), &body, &headers).await
 }
 
 // Pushbullet
@@ -654,7 +655,7 @@ fn pushbullet_payload(kind: Kind, p: &Payload, lang: &str) -> Value {
 
 const PUSHBULLET: &str = "https://api.pushbullet.com/v2/pushes";
 
-async fn pushbullet(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn pushbullet(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     let shared = s["options"]["accessToken"].as_str().unwrap_or("");
     let channel = s["options"]["channelTag"].as_str().unwrap_or("");
     if system_wants(s, kind, p) && s["enabled"].as_bool() == Some(true) && !shared.is_empty() {
@@ -672,7 +673,7 @@ async fn pushbullet(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         )
         .await
         {
-            return;
+            return false;
         }
     }
     if let Some(user) = &p.notify_user {
@@ -694,7 +695,7 @@ async fn pushbullet(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
             )
             .await
             {
-                return;
+                return false;
             }
         }
     }
@@ -721,6 +722,7 @@ async fn pushbullet(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         }
         futures::future::join_all(sends).await;
     }
+    true
 }
 
 // Pushover
@@ -796,7 +798,7 @@ async fn pushover_payload(app: &AppRef, kind: Kind, p: &Payload, lang: &str) -> 
         .bool("/notifications/agents/pushover/embedPoster")
         && let Some(image) = &p.image
     {
-        if let Ok(r) = app.http.get(image).send().await {
+        if let Ok(r) = app.http.get(image).send_node().await {
             let kind = r
                 .headers()
                 .get("content-type")
@@ -822,7 +824,7 @@ async fn pushover_payload(app: &AppRef, kind: Kind, p: &Payload, lang: &str) -> 
 
 const PUSHOVER: &str = "https://api.pushover.net/1/messages.json";
 
-async fn pushover(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn pushover(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     let o = &s["options"];
     let (shared_app, shared_user) = (
         o["accessToken"].as_str().unwrap_or(""),
@@ -834,7 +836,7 @@ async fn pushover(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         body.insert("user".into(), json!(shared_user));
         body.insert("sound".into(), o["sound"].clone());
         if !post(app, PUSHOVER, &Value::Object(body), &[]).await {
-            return;
+            return false;
         }
     }
     if let Some(user) = &p.notify_user {
@@ -859,7 +861,7 @@ async fn pushover(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
                 json!(st.and_then(|s| s.pushover_sound.clone())),
             );
             if !post(app, PUSHOVER, &Value::Object(body), &[]).await {
-                return;
+                return false;
             }
         }
     }
@@ -897,6 +899,7 @@ async fn pushover(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         }
         futures::future::join_all(sends).await;
     }
+    true
 }
 
 // Slack
@@ -961,9 +964,9 @@ pub fn slack_embed(app: &AppRef, kind: Kind, p: &Payload, lang: &str, embed_post
     json!({ "text": p.event.clone().unwrap_or_else(|| p.subject.clone()), "blocks": blocks })
 }
 
-async fn slack(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn slack(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     if !system_wants(s, kind, p) {
-        return;
+        return true;
     }
     let lang = locale(app, s["options"]["locale"].as_str());
     let body = slack_embed(
@@ -980,6 +983,7 @@ async fn slack(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         &[],
     )
     .await;
+    true
 }
 
 // Telegram
@@ -1060,7 +1064,7 @@ fn telegram_payload(
     out
 }
 
-async fn telegram(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn telegram(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     let o = &s["options"];
     let photo = s["embedPoster"].as_bool() == Some(true) && p.image.is_some();
     let endpoint = format!(
@@ -1089,7 +1093,7 @@ async fn telegram(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         )
         .await
         {
-            return;
+            return false;
         }
     }
     if let Some(user) = &p.notify_user {
@@ -1111,7 +1115,7 @@ async fn telegram(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
             )
             .await
             {
-                return;
+                return false;
             }
         }
     }
@@ -1140,6 +1144,7 @@ async fn telegram(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
         }
         futures::future::join_all(sends).await;
     }
+    true
 }
 
 // Webhook
@@ -1418,9 +1423,9 @@ pub fn webhook_body(settings: &Value, kind: Kind, p: &Payload) -> anyhow::Result
     })
 }
 
-async fn webhook(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
+async fn webhook(app: &AppRef, kind: Kind, p: &Payload, s: &Value) -> bool {
     if !system_wants(s, kind, p) {
-        return;
+        return true;
     }
     let o = &s["options"];
     let mut url = o["webhookUrl"].as_str().unwrap_or("").to_string();
@@ -1462,14 +1467,41 @@ async fn webhook(app: &AppRef, kind: Kind, p: &Payload, s: &Value) {
                 label = "Notifications",
                 "Error sending webhook notification: {e}"
             );
-            return;
+            return false;
         }
     };
     let list: Vec<(&str, String)> = headers
         .iter()
         .map(|(k, v)| (k.as_str(), v.clone()))
         .collect();
-    post(app, &url, &body, &list).await;
+    post(app, &url, &body, &list).await
+}
+
+/// Sends a test notification through one agent with the settings being edited
+pub async fn test(app: &AppRef, agent: &str, settings: &Value, user: &User) -> bool {
+    let lang = locale(app, user.settings.as_ref().map(|s| s.locale.as_str()));
+    let kind = Kind::TestNotification;
+    let p = Payload {
+        notify_system: true,
+        notify_admin: false,
+        notify_user: Some(user.clone()),
+        subject: i18n::text(&lang, "notifications.test.subject", &[]),
+        message: Some(i18n::text(&lang, "notifications.test.message", &[])),
+        ..Default::default()
+    };
+    match agent {
+        "discord" => discord(app, kind, &p, settings).await,
+        "slack" => slack(app, kind, &p, settings).await,
+        "telegram" => telegram(app, kind, &p, settings).await,
+        "pushbullet" => pushbullet(app, kind, &p, settings).await,
+        "pushover" => pushover(app, kind, &p, settings).await,
+        "gotify" => gotify(app, kind, &p, settings).await,
+        "ntfy" => ntfy(app, kind, &p, settings).await,
+        "webhook" => webhook(app, kind, &p, settings).await,
+        "email" => super::email::agent_with(app, kind, &p, &settings["options"]).await,
+        "webpush" => super::webpush::agent(app, kind, &p).await,
+        _ => false,
+    }
 }
 
 #[cfg(test)]

@@ -155,34 +155,169 @@ pub fn run(mut settings: Value) -> Value {
     settings
 }
 
-/// 0002: Jellyfin and Emby got an API key of their own, made with the admin's sign-in.
-/// 0007 (Radarr and Sonarr tags) runs once those services are set up.
-pub async fn run_online(app: &crate::state::AppRef) {
-    use crate::servers::jellyfin::Jellyfin;
-    let server = app.settings.media_server();
-    if !server.is_jellyfin_or_emby() || !app.settings.str("/jellyfin/apiKey").is_empty() {
-        return;
+/// JSON.stringify, to compare the way Seerr's migrator does
+fn text(v: &Value) -> String {
+    serde_json::to_string(v).unwrap_or_default()
+}
+
+/// Seerr's migration files, in the order it runs them
+const STEPS: [&str; 8] = [
+    "0001_migrate_hostname.js",
+    "0002_migrate_apitokens.js",
+    "0003_emby_media_server_type.js",
+    "0004_migrate_region_setting.js",
+    "0005_migrate_network_settings.js",
+    "0006_remove_lunasea.js",
+    "0007_migrate_arr_tags.js",
+    "0008_migrate_blacklist_to_blocklist.js",
+];
+
+/// Runs every change in Seerr's order, with its log lines. A change that fails
+/// stops the start, as Seerr does.
+pub async fn run_all(
+    settings: Value,
+    db: &crate::db::Db,
+    http: &reqwest::Client,
+) -> anyhow::Result<Value> {
+    let mut current = settings;
+    for name in STEPS {
+        tracing::debug!(
+            label = "Settings Migrator",
+            "Checking migration '{name}'..."
+        );
+        let mut next = current.clone();
+        let result: anyhow::Result<()> = match name {
+            "0002_migrate_apitokens.js" => api_tokens(&mut next, db, http).await,
+            "0007_migrate_arr_tags.js" => {
+                arr_tags(&mut next, db, http).await;
+                Ok(())
+            }
+            other => {
+                let step: fn(&mut Value) = match other {
+                    "0001_migrate_hostname.js" => hostname,
+                    "0003_emby_media_server_type.js" => emby_type,
+                    "0004_migrate_region_setting.js" => region,
+                    "0005_migrate_network_settings.js" => network,
+                    "0006_remove_lunasea.js" => lunasea,
+                    _ => blocklist,
+                };
+                step(&mut next);
+                Ok(())
+            }
+        };
+        if let Err(e) = result {
+            tracing::error!(
+                label = "Settings Migrator",
+                "Error while running migration '{name}': {e}"
+            );
+            tracing::error!(
+                label = "Settings Migrator",
+                "A common cause for this error is a permission issue with your configuration folder, a network issue or a corrupted database."
+            );
+            anyhow::bail!("settings migration {name} failed: {e}");
+        }
+        if text(&current) != text(&next) {
+            tracing::debug!(
+                label = "Settings Migrator",
+                "Migration '{name}' has been applied."
+            );
+        }
+        current = next;
     }
-    let Ok(Some(admin)) = crate::user::User::find(&app.db, 1).await else {
-        return;
+    Ok(current)
+}
+
+/// 0002: Jellyfin and Emby got an API key of their own, made with the admin's sign-in
+async fn api_tokens(
+    settings: &mut Value,
+    db: &crate::db::Db,
+    http: &reqwest::Client,
+) -> anyhow::Result<()> {
+    use crate::servers::jellyfin::Jellyfin;
+    let server = settings["main"]["mediaServerType"].as_i64().unwrap_or(4);
+    let has_key = settings["jellyfin"]["apiKey"]
+        .as_str()
+        .is_some_and(|k| !k.is_empty());
+    if has_key || !(server == 2 || server == 3) {
+        return Ok(());
+    }
+    let Ok(Some(admin)) = crate::user::User::find(db, 1).await else {
+        return Ok(());
     };
-    let client = Jellyfin::new(
-        &app.http,
-        &app.settings.jellyfin_host(),
+    let kind = crate::settings::MediaServerType::from(server);
+    let mut client = Jellyfin::new(
+        http,
+        &crate::settings::host_from(&settings["jellyfin"]),
         admin.jellyfin_auth_token.as_deref(),
         admin.jellyfin_device_id.as_deref(),
-        server,
+        kind,
     );
+    client.set_user_id(Some(admin.jellyfin_user_id.clone().unwrap_or_default()));
     match client.create_api_token("Seerr").await {
         Ok(key) => {
-            let _ = app
-                .settings
-                .update(|d| d["jellyfin"]["apiKey"] = json!(key))
-                .await;
+            settings["jellyfin"]["apiKey"] = json!(key);
+            Ok(())
         }
-        Err(_) => tracing::error!(
+        Err(_) => anyhow::bail!(
             "Failed to create Jellyfin API token from admin account. Please check your network configuration or edit your settings.json by adding an 'apiKey' field inside of the 'jellyfin' section to fix this issue."
         ),
+    }
+}
+
+/// 0007: user tags in Radarr and Sonarr went from "7 - Jane Doe" to "7-jane-doe"
+async fn arr_tags(settings: &mut Value, db: &crate::db::Db, http: &reqwest::Client) {
+    const NAME: &str = "0007_migrate_arr_tags";
+    if has_run(settings, NAME) {
+        return;
+    }
+    let users = crate::user::User::list(db, "", &[])
+        .await
+        .unwrap_or_default();
+    let mut failed = false;
+    for (key, label) in [("radarr", "Radarr"), ("sonarr", "Sonarr")] {
+        for server in settings[key].as_array().cloned().unwrap_or_default() {
+            if !server["tagRequests"].as_bool().unwrap_or(false) {
+                continue;
+            }
+            let client = crate::servers::servarr::Servarr::at(
+                http,
+                &crate::servers::servarr::build_url(&server, "/api/v3"),
+                server["apiKey"].as_str().unwrap_or(""),
+                label,
+                0,
+            );
+            let result: anyhow::Result<()> = async {
+                let tags = client.tags().await?;
+                for user in &users {
+                    let Some(tag) = tags.iter().find(|t| {
+                        let l = t["label"].as_str().unwrap_or("");
+                        l.starts_with(&format!("{} - ", user.id))
+                            || l.starts_with(&format!("{}-", user.id))
+                    }) else {
+                        continue;
+                    };
+                    let name = crate::requests::sanitize_display_name(&user.display_name());
+                    client
+                        .rename_tag(
+                            tag["id"].as_i64().unwrap_or(0),
+                            &format!("{}-{name}", user.id),
+                        )
+                        .await?;
+                }
+                Ok(())
+            }
+            .await;
+            if let Err(e) = result {
+                eprintln!(
+                    "Unable to rename {label} tags to the new format. Please check your {label} connection settings for the instance \"{}\". {e}",
+                    server["name"].as_str().unwrap_or("")
+                );
+                failed = true;
+            }
+        }
+    }
+    if !failed {
+        mark(settings, NAME);
     }
 }
 

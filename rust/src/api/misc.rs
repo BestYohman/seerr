@@ -1,6 +1,7 @@
 //! The smaller routes from Seerr's routes/index.ts: regions, languages, genres,
 //! studios, networks, keywords, watch providers, certifications and backdrops.
 
+use crate::http::SendNode;
 use axum::Json;
 use axum::extract::{Path, State};
 use serde_json::{Value, json};
@@ -44,7 +45,7 @@ pub async fn pushover_sounds(
         .http
         .get("https://api.pushover.net/1/sounds.json")
         .query(&[("token", token)])
-        .send()
+        .send_node()
         .await
         .map_err(|_| fail())?;
     if !r.status().is_success() {

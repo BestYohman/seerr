@@ -1,6 +1,7 @@
 //! /api/v1/user: the user list, accounts, imports, quotas, watch data and
 //! each person's settings (Seerr's routes/user).
 
+use crate::http::SendNode;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -1628,7 +1629,7 @@ pub async fn user_pushover_sounds(
         .http
         .get("https://api.pushover.net/1/sounds.json")
         .query(&[("token", token)])
-        .send()
+        .send_node()
         .await
         .map_err(|_| fail())?;
     if !r.status().is_success() {

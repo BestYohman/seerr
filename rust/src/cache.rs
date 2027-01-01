@@ -1,6 +1,7 @@
 //! Seerr's caches of other services' answers, with the same names, sizes and
 //! lifetimes, and the numbers the Jobs & Cache page shows.
 
+use crate::http::{SendNode, StatusNode};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -185,7 +186,12 @@ pub async fn get_json(
     if let Some(v) = cache.get(key) {
         return Ok(v);
     }
-    let value: Value = request.send().await?.error_for_status()?.json().await?;
+    let value: Value = request
+        .send_node()
+        .await?
+        .error_for_status_node()?
+        .json()
+        .await?;
     cache.set(key, value.clone());
     Ok(value)
 }

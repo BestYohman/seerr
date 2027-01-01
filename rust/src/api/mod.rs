@@ -17,6 +17,7 @@ mod issues;
 mod media;
 mod misc;
 pub mod requests;
+mod settings;
 mod status;
 mod titles;
 pub mod users;
@@ -179,6 +180,130 @@ pub fn router() -> Router<AppRef> {
         .route("/service/sonarr", get(extras::sonarr_servers))
         .route("/service/sonarr/{id}", get(extras::sonarr_server))
         .route("/service/sonarr/lookup/{id}", get(extras::sonarr_lookup))
+        // Settings
+        .route(
+            "/settings/main",
+            get(settings::get_main).post(settings::post_main),
+        )
+        .route("/settings/main/regenerate", post(settings::regenerate))
+        .route(
+            "/settings/network",
+            get(settings::get_network).post(settings::post_network),
+        )
+        .route(
+            "/settings/plex",
+            get(settings::get_plex).post(settings::post_plex),
+        )
+        .route(
+            "/settings/plex/devices/servers",
+            get(settings::plex_servers),
+        )
+        .route("/settings/plex/library", get(settings::plex_libraries))
+        .route(
+            "/settings/plex/library/sync",
+            post(settings::sync_plex_libraries),
+        )
+        .route(
+            "/settings/plex/library/{id}",
+            axum::routing::put(settings::put_plex_library),
+        )
+        .route(
+            "/settings/plex/sync",
+            get(settings::get_plex_sync).post(settings::post_plex_sync),
+        )
+        .route("/settings/plex/users", get(settings::plex_users))
+        .route(
+            "/settings/jellyfin",
+            get(settings::get_jellyfin).post(settings::post_jellyfin),
+        )
+        .route(
+            "/settings/jellyfin/library",
+            get(settings::jellyfin_libraries),
+        )
+        .route(
+            "/settings/jellyfin/library/sync",
+            post(settings::sync_jellyfin_libraries),
+        )
+        .route(
+            "/settings/jellyfin/library/{id}",
+            axum::routing::put(settings::put_jellyfin_library),
+        )
+        .route("/settings/jellyfin/users", get(settings::jellyfin_users))
+        .route(
+            "/settings/jellyfin/sync",
+            get(settings::get_jellyfin_sync).post(settings::post_jellyfin_sync),
+        )
+        .route(
+            "/settings/tautulli",
+            get(settings::get_tautulli).post(settings::post_tautulli),
+        )
+        .route("/settings/logs", get(settings::logs))
+        .route("/settings/jobs", get(settings::list_jobs))
+        .route("/settings/jobs/{id}/run", post(settings::run_job))
+        .route("/settings/jobs/{id}/cancel", post(settings::cancel_job))
+        .route("/settings/jobs/{id}/schedule", post(settings::schedule_job))
+        .route("/settings/cache", get(settings::caches))
+        .route(
+            "/settings/cache/dns/{entry}/flush",
+            post(settings::flush_dns),
+        )
+        .route("/settings/cache/{id}/flush", post(settings::flush_cache))
+        .route("/settings/initialize", post(settings::initialize))
+        .route("/settings/about", get(settings::about))
+        .route(
+            "/settings/radarr",
+            get(settings::list_radarr).post(settings::create_radarr),
+        )
+        .route("/settings/radarr/test", post(settings::test_radarr))
+        .route(
+            "/settings/radarr/{id}",
+            axum::routing::put(settings::update_radarr).delete(settings::delete_radarr),
+        )
+        .route(
+            "/settings/radarr/{id}/profiles",
+            get(settings::radarr_profiles),
+        )
+        .route(
+            "/settings/sonarr",
+            get(settings::list_sonarr).post(settings::create_sonarr),
+        )
+        .route("/settings/sonarr/test", post(settings::test_sonarr))
+        .route(
+            "/settings/sonarr/{id}",
+            axum::routing::put(settings::update_sonarr).delete(settings::delete_sonarr),
+        )
+        .route(
+            "/settings/notifications/{agent}",
+            get(settings::get_agent).post(settings::post_agent),
+        )
+        .route(
+            "/settings/notifications/{agent}/test",
+            post(settings::test_agent),
+        )
+        .route(
+            "/settings/books",
+            get(settings::get_books).post(settings::post_books),
+        )
+        .route(
+            "/settings/books/listenarr/test",
+            post(settings::test_listenarr),
+        )
+        .route(
+            "/settings/books/audiobookshelf/test",
+            post(settings::test_audiobookshelf),
+        )
+        .route("/settings/discover", post(settings::save_sliders))
+        .route("/settings/discover/add", post(settings::add_slider))
+        .route("/settings/discover/reset", get(settings::reset_sliders))
+        .route(
+            "/settings/discover/{id}",
+            axum::routing::put(settings::update_slider).delete(settings::delete_slider),
+        )
+        .route(
+            "/settings/metadatas",
+            get(settings::get_metadata).put(settings::put_metadata),
+        )
+        .route("/settings/metadatas/test", post(settings::test_metadata))
         // Audiobooks
         .route("/book/search", get(books::search))
         .route("/book/series/{asin}", get(books::series))
@@ -253,6 +378,19 @@ pub fn router() -> Router<AppRef> {
             "/user/{id}/settings/permissions",
             get(users::get_permissions).post(users::post_permissions),
         )
+        .fallback(no_such_path)
+        .method_not_allowed_fallback(wrong_method)
+}
+
+async fn no_such_path(uri: axum::extract::OriginalUri) -> crate::error::ApiError {
+    crate::error::ApiError::no_such_path(uri.path())
+}
+
+async fn wrong_method(
+    method: axum::http::Method,
+    uri: axum::extract::OriginalUri,
+) -> crate::error::ApiError {
+    crate::error::ApiError::wrong_method(method.as_str(), uri.path())
 }
 
 fn blocklist_routes(base: &str) -> Router<AppRef> {
@@ -294,6 +432,12 @@ impl<S: Send + Sync> axum::extract::FromRequest<S> for Body {
     type Rejection = std::convert::Infallible;
 
     async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        // The body as Express's parsers read it, checked and with defaults
+        if let Some(crate::gate::ParsedBody(value)) =
+            req.extensions().get::<crate::gate::ParsedBody>()
+        {
+            return Ok(Body(value.clone().unwrap_or(Value::Null)));
+        }
         let bytes = axum::body::Bytes::from_request(req, state)
             .await
             .unwrap_or_default();

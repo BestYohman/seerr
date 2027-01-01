@@ -1,5 +1,6 @@
 //! plex.tv: signing in with a Plex account, and who may use the Plex server.
 
+use crate::http::{SendNode, StatusNode};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -52,7 +53,12 @@ pub async fn create_pin(http: &reqwest::Client, client_id: &str) -> anyhow::Resu
     for (k, v) in oauth_headers(client_id) {
         request = request.header(k, v);
     }
-    Ok(request.send().await?.error_for_status()?.json().await?)
+    Ok(request
+        .send_node()
+        .await?
+        .error_for_status_node()?
+        .json()
+        .await?)
 }
 
 /// The token, once the person has signed in on plex.tv
@@ -65,7 +71,12 @@ pub async fn check_pin(
     for (k, v) in oauth_headers(client_id) {
         request = request.header(k, v);
     }
-    let pin: Pin = request.send().await?.error_for_status()?.json().await?;
+    let pin: Pin = request
+        .send_node()
+        .await?
+        .error_for_status_node()?
+        .json()
+        .await?;
     Ok(pin.auth_token.filter(|t| !t.is_empty()))
 }
 
@@ -107,9 +118,9 @@ impl PlexTv {
     pub async fn user(&self) -> anyhow::Result<PlexAccount> {
         let response: Value = self
             .get("/users/account.json")
-            .send()
+            .send_node()
             .await?
-            .error_for_status()?
+            .error_for_status_node()?
             .json()
             .await?;
         Ok(serde_json::from_value(response["user"].clone())?)
@@ -120,7 +131,7 @@ impl PlexTv {
         if machine_id.is_empty() {
             return false;
         }
-        let Ok(response) = self.get("/api/users").send().await else {
+        let Ok(response) = self.get("/api/users").send_node().await else {
             return false;
         };
         let Ok(xml) = response.text().await else {
@@ -145,9 +156,9 @@ impl PlexTv {
             .http
             .get(format!("{PLEX_TV}/api/resources?includeHttps=1"))
             .header("X-Plex-Token", &self.token)
-            .send()
+            .send_node()
             .await?;
-        let xml = response.error_for_status()?.text().await?;
+        let xml = response.error_for_status_node()?.text().await?;
         let doc = roxmltree::Document::parse(&xml)?;
         let flag = |n: &roxmltree::Node, a: &str| n.attribute(a) == Some("1");
         let date = |n: &roxmltree::Node, a: &str| {
@@ -213,9 +224,9 @@ impl PlexTv {
             .http
             .get(format!("{PLEX_TV}/api/users"))
             .header("X-Plex-Token", &self.token)
-            .send()
+            .send_node()
             .await?
-            .error_for_status()?
+            .error_for_status_node()?
             .text()
             .await?;
         let doc = roxmltree::Document::parse(&xml)?;
@@ -257,7 +268,7 @@ impl PlexTv {
                     ))
                     .header("X-Plex-Token", &self.token)
                     .header("Accept", "application/json")
-                    .send()
+                    .send_node()
                     .await
                     .ok()?;
                 if !r.status().is_success() {
@@ -309,7 +320,7 @@ impl PlexTv {
         if let Some(etag) = cached.as_ref().and_then(|c| c["etag"].as_str()) {
             request = request.header("If-None-Match", etag);
         }
-        match request.send().await {
+        match request.send_node().await {
             Ok(r) if r.status().is_success() => {
                 let etag = r
                     .headers()
@@ -359,7 +370,7 @@ impl PlexTv {
             .header("X-Plex-Token", &self.token)
             .header("X-Plex-Client-Identifier", uuid::Uuid::new_v4().to_string())
             .header("Accept", "application/json")
-            .send()
+            .send_node()
             .await?
             .json()
             .await?;

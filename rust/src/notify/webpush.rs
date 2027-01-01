@@ -1,6 +1,7 @@
 //! Web Push: notifications to browsers that allowed them (RFC 8291 encryption
 //! and VAPID, as the web-push package Seerr uses).
 
+use crate::http::SendNode;
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes128Gcm, Nonce};
 use base64::Engine;
@@ -245,7 +246,7 @@ async fn push(app: &AppRef, sub: &PushSubscription, body: &Value, subject: &str)
             .header("Content-Type", "application/octet-stream")
             .header("TTL", TTL)
             .body(data)
-            .send()
+            .send_node()
             .await?;
         anyhow::Ok(r.status().as_u16())
     }
@@ -278,7 +279,7 @@ async fn push(app: &AppRef, sub: &PushSubscription, body: &Value, subject: &str)
     }
 }
 
-pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) {
+pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) -> bool {
     let mut subs: Vec<(PushSubscription, String)> = Vec::new();
     if let Some(user) = &p.notify_user
         && user_wants(user, "webpush", kind).unwrap_or(true)
@@ -308,10 +309,10 @@ pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) {
         }
     }
     let Ok(Some(main)) = User::find(&app.db, 1).await else {
-        return;
+        return true;
     };
     if subs.is_empty() {
-        return;
+        return true;
     }
     let mut payload = p.clone();
     if kind == Kind::MediaPending {
@@ -332,6 +333,7 @@ pub async fn agent(app: &AppRef, kind: Kind, p: &Payload) {
         async move { push(app, sub, &body, &subject).await }
     });
     futures::future::join_all(sends).await;
+    true
 }
 
 #[cfg(test)]

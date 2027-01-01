@@ -1,5 +1,6 @@
 //! A Plex Media Server: its libraries and what is in them.
 
+use crate::http::SendNode;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
@@ -53,7 +54,7 @@ impl Plex {
         if let Some(t) = self.timeout {
             request = request.timeout(t);
         }
-        let response = request.send().await?;
+        let response = request.send_node().await?;
         if !response.status().is_success() {
             bail!("Plex answered {}", response.status().as_u16());
         }
