@@ -18,5 +18,7 @@
   "rust.actions": "Actions",
   "rust.running": "Running",
   "rust.job.bookSync": "Audiobook Request Sync",
-  "rust.library.toggle": "Scan this library"
+  "rust.library.toggle": "Scan this library",
+  "rust.rule.needCondition": "Choose at least one condition: users, genres, languages or keywords.",
+  "rust.rule.needSetting": "Choose at least one setting to change: root folder, quality profile or tags."
 }

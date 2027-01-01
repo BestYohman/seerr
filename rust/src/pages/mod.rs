@@ -34,6 +34,7 @@ mod requests;
 mod settings_media;
 mod settings_notify;
 mod settings_pages;
+mod settings_services;
 mod settings_system;
 mod titles;
 mod users;
@@ -73,6 +74,30 @@ pub fn router() -> Router<AppRef> {
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
         .route("/settings/logs", get(settings_system::logs))
+        .route(
+            "/settings/services",
+            get(settings_services::services).post(settings_services::services_post),
+        )
+        .route(
+            "/settings/services/rule",
+            get(settings_services::rule_new).post(settings_services::rule_new_post),
+        )
+        .route(
+            "/settings/services/rule/{id}",
+            get(settings_services::rule_edit).post(settings_services::rule_edit_post),
+        )
+        .route(
+            "/settings/services/{kind}",
+            get(settings_services::arr_new).post(settings_services::arr_new_post),
+        )
+        .route(
+            "/settings/services/{kind}/{id}",
+            get(settings_services::arr_edit).post(settings_services::arr_edit_post),
+        )
+        .route(
+            "/settings/services/{kind}/{id}/delete",
+            get(settings_services::arr_delete).post(settings_services::arr_delete_post),
+        )
         .route(
             "/settings/plex",
             get(settings_media::plex).post(settings_media::plex_form),
@@ -267,7 +292,6 @@ const NOT_YET: &[&str] = &[
     "/resetpassword",
     "/resetpassword/{guid}",
     "/settings/books",
-    "/settings/services",
 ];
 
 /// Where the lists of sections send their choice when there is no script

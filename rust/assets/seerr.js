@@ -1051,7 +1051,12 @@
       input.setAttribute('data-picked', '1');
       var source = input.getAttribute('data-picker');
       var sep = input.getAttribute('data-multi');
-      var lookup = source.indexOf('company') >= 0 ? '/studio/' : '/keyword/';
+      var lookup =
+        input.getAttribute('data-picker-lookup') ||
+        (source.indexOf('company') >= 0 ? '/studio/' : '/keyword/');
+      // The field the answer names things by, and the search parameter
+      var labelKey = input.getAttribute('data-picker-label') || 'name';
+      var param = input.getAttribute('data-picker-param') || 'query';
       var hidden = document.createElement('input');
       hidden.type = 'hidden';
       hidden.name = input.name;
@@ -1141,7 +1146,7 @@
             return r.ok ? r.json() : null;
           })
           .then(function (d) {
-            addChip(v, (d && d.name) || v);
+            addChip(v, (d && d[labelKey]) || v);
           });
       });
       var close = function () {
@@ -1157,12 +1162,12 @@
           if (now.indexOf(value) < 0) {
             now.push(value);
             hidden.value = now.join(sep);
-            addChip(value, item.name);
+            addChip(value, item[labelKey]);
           }
         } else {
           hidden.value = value;
           chosen.innerHTML = '';
-          addChip(value, item.name);
+          addChip(value, item[labelKey]);
         }
         input.value = '';
         close();
@@ -1175,7 +1180,7 @@
           li.setAttribute('role', 'option');
           li.className =
             'cursor-pointer px-3 py-2 text-white hover:bg-gray-600';
-          li.textContent = item.name;
+          li.textContent = item[labelKey];
           li.addEventListener('mousedown', function (e) {
             e.preventDefault();
             choose(item);
@@ -1209,7 +1214,13 @@
         }
         timer = setTimeout(function () {
           fetch(
-            '/api/v1' + source + '?query=' + encodeURIComponent(q) + '&page=1',
+            '/api/v1' +
+              source +
+              '?' +
+              param +
+              '=' +
+              encodeURIComponent(q) +
+              (param === 'query' ? '&page=1' : ''),
             {
               credentials: 'same-origin',
             }
