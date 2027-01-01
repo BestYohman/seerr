@@ -90,10 +90,10 @@ pub async fn save<T: Entity>(db: &Db, row: &mut T) -> anyhow::Result<()> {
     if columns.contains_key("updatedAt") {
         columns.insert("updatedAt".into(), now.clone());
     }
-    if let Some(created) = columns.get_mut("createdAt") {
-        if created.as_str().is_none_or(str::is_empty) {
-            *created = now.clone();
-        }
+    if let Some(created) = columns.get_mut("createdAt")
+        && created.as_str().is_none_or(str::is_empty)
+    {
+        *created = now.clone();
     }
     let id = row.id();
     columns.shift_remove("id");

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::season::Season;
-use super::{Entity, entity, find_one, find_where, to_json};
+use super::{entity, find_one, find_where, to_json};
 use crate::db::Db;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -147,12 +147,14 @@ pub fn should_send_admin(kind: Kind, user: &User, payload: &Payload) -> bool {
         && (kind != Kind::MediaAutoApproved
             || id
                 != payload.request.as_ref().and_then(|r| {
-                    r.modified_by.as_ref().or(r.requested_by.as_ref()).map(|u| u.id)
+                    r.modified_by
+                        .as_ref()
+                        .or(r.requested_by.as_ref())
+                        .map(|u| u.id)
                 }))
         && (kind != Kind::IssueCreated
             || id != payload.issue.as_ref().and_then(|i| uid(&i.created_by)))
-        && (kind != Kind::IssueComment
-            || id != payload.comment.as_ref().and_then(|c| uid(&c.user)))
+        && (kind != Kind::IssueComment || id != payload.comment.as_ref().and_then(|c| uid(&c.user)))
         && (!matches!(kind, Kind::IssueResolved | Kind::IssueReopened)
             || id != payload.issue.as_ref().and_then(|i| uid(&i.modified_by)))
 }

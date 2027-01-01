@@ -15,7 +15,11 @@ impl Tautulli {
             http: http.clone(),
             base: format!(
                 "{}://{}:{}{}",
-                if settings["useSsl"].as_bool() == Some(true) { "https" } else { "http" },
+                if settings["useSsl"].as_bool() == Some(true) {
+                    "https"
+                } else {
+                    "http"
+                },
                 settings["hostname"].as_str().unwrap_or(""),
                 settings["port"].as_i64().unwrap_or(0),
                 settings["urlBase"].as_str().unwrap_or("")
@@ -25,7 +29,8 @@ impl Tautulli {
     }
 
     async fn call(&self, cmd: &str, params: &[(&str, String)], what: &str) -> Result<Value> {
-        let mut query: Vec<(&str, String)> = vec![("apikey", self.api_key.clone()), ("cmd", cmd.to_string())];
+        let mut query: Vec<(&str, String)> =
+            vec![("apikey", self.api_key.clone()), ("cmd", cmd.to_string())];
         query.extend(params.iter().cloned());
         let response = self
             .http
@@ -34,27 +39,46 @@ impl Tautulli {
             .send()
             .await
             .map_err(|e| anyhow!("[Tautulli] Failed to fetch {what}: {e}"))?;
-        let body: Value = response.error_for_status().map_err(|e| anyhow!("[Tautulli] Failed to fetch {what}: {e}"))?.json().await?;
+        let body: Value = response
+            .error_for_status()
+            .map_err(|e| anyhow!("[Tautulli] Failed to fetch {what}: {e}"))?
+            .json()
+            .await?;
         Ok(body["response"]["data"].clone())
     }
 
     pub async fn info(&self) -> Result<Value> {
-        self.call("get_tautulli_info", &[], "Tautulli server info").await
+        self.call("get_tautulli_info", &[], "Tautulli server info")
+            .await
     }
 
     pub async fn media_watch_stats(&self, rating_key: &str) -> Result<Value> {
-        self.call("get_item_watch_time_stats", &[("rating_key", rating_key.into()), ("grouping", "1".into())], "media watch stats").await
+        self.call(
+            "get_item_watch_time_stats",
+            &[("rating_key", rating_key.into()), ("grouping", "1".into())],
+            "media watch stats",
+        )
+        .await
     }
 
     pub async fn media_watch_users(&self, rating_key: &str) -> Result<Value> {
-        self.call("get_item_user_stats", &[("rating_key", rating_key.into()), ("grouping", "1".into())], "media watch users").await
+        self.call(
+            "get_item_user_stats",
+            &[("rating_key", rating_key.into()), ("grouping", "1".into())],
+            "media watch users",
+        )
+        .await
     }
 
     pub async fn user_watch_stats(&self, plex_id: i64) -> Result<Value> {
         let data = self
             .call(
                 "get_user_watch_time_stats",
-                &[("user_id", plex_id.to_string()), ("query_days", "0".into()), ("grouping", "1".into())],
+                &[
+                    ("user_id", plex_id.to_string()),
+                    ("query_days", "0".into()),
+                    ("grouping", "1".into()),
+                ],
                 "user watch stats",
             )
             .await?;
@@ -67,8 +91,16 @@ impl Tautulli {
         let mut start = 0;
         let mut results: Vec<Value> = Vec::new();
         let same = |a: &Value, b: &Value| {
-            let key = |r: &Value, k: &str| r[k].as_str().map(str::to_string).or_else(|| r[k].as_i64().map(|i| i.to_string())).filter(|s| !s.is_empty());
-            match (key(a, "grandparent_rating_key"), key(b, "grandparent_rating_key")) {
+            let key = |r: &Value, k: &str| {
+                r[k].as_str()
+                    .map(str::to_string)
+                    .or_else(|| r[k].as_i64().map(|i| i.to_string()))
+                    .filter(|s| !s.is_empty())
+            };
+            match (
+                key(a, "grandparent_rating_key"),
+                key(b, "grandparent_rating_key"),
+            ) {
                 (Some(x), Some(y)) => x == y,
                 _ => match (key(a, "parent_rating_key"), key(b, "parent_rating_key")) {
                     (Some(x), Some(y)) => x == y,

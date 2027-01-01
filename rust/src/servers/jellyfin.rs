@@ -135,7 +135,12 @@ impl Jellyfin {
     }
 
     pub async fn users(&self) -> Result<Vec<Value>, JellyfinError> {
-        Ok(self.get_json("/Users", &[]).await?.as_array().cloned().unwrap_or_default())
+        Ok(self
+            .get_json("/Users", &[])
+            .await?
+            .as_array()
+            .cloned()
+            .unwrap_or_default())
     }
 
     pub async fn user(&self) -> Result<Value, JellyfinError> {
@@ -195,16 +200,29 @@ impl Jellyfin {
             .await?;
         Ok(data["Items"]
             .as_array()
-            .map(|l| l.iter().filter(|i| i["LocationType"] != "Virtual").cloned().collect())
+            .map(|l| {
+                l.iter()
+                    .filter(|i| i["LocationType"] != "Virtual")
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default())
     }
 
     pub async fn recently_added(&self, id: &str) -> Result<Vec<Value>, JellyfinError> {
         let user = self.user_id.clone().unwrap_or_else(|| "Me".into());
         let data = if self.server_type == MediaServerType::Jellyfin {
-            self.get_json("/Items/Latest", &[("Limit", "12"), ("ParentId", id), ("userId", &user)]).await?
+            self.get_json(
+                "/Items/Latest",
+                &[("Limit", "12"), ("ParentId", id), ("userId", &user)],
+            )
+            .await?
         } else {
-            self.get_json(&format!("/Users/{user}/Items/Latest"), &[("Limit", "12"), ("ParentId", id)]).await?
+            self.get_json(
+                &format!("/Users/{user}/Items/Latest"),
+                &[("Limit", "12"), ("ParentId", id)],
+            )
+            .await?
         };
         Ok(data.as_array().cloned().unwrap_or_default())
     }
@@ -212,22 +230,40 @@ impl Jellyfin {
     /// One item with its provider ids and files; None when the server no longer has it
     pub async fn item(&self, id: &str) -> Result<Option<Value>, JellyfinError> {
         let data = self
-            .get_json("/Items", &[("ids", id), ("fields", "ProviderIds,MediaSources,Width,Height,IsHD,DateCreated")])
+            .get_json(
+                "/Items",
+                &[
+                    ("ids", id),
+                    (
+                        "fields",
+                        "ProviderIds,MediaSources,Width,Height,IsHD,DateCreated",
+                    ),
+                ],
+            )
             .await?;
         Ok(data["Items"].get(0).cloned())
     }
 
     pub async fn seasons(&self, series_id: &str) -> Result<Vec<Value>, JellyfinError> {
-        let data = self.get_json(&format!("/Shows/{series_id}/Seasons"), &[]).await?;
+        let data = self
+            .get_json(&format!("/Shows/{series_id}/Seasons"), &[])
+            .await?;
         Ok(data["Items"].as_array().cloned().unwrap_or_default())
     }
 
-    pub async fn episodes(&self, series_id: &str, season_id: &str, media_info: bool) -> Result<Vec<Value>, JellyfinError> {
+    pub async fn episodes(
+        &self,
+        series_id: &str,
+        season_id: &str,
+        media_info: bool,
+    ) -> Result<Vec<Value>, JellyfinError> {
         let mut query = vec![("seasonId", season_id)];
         if media_info {
             query.push(("fields", "MediaSources"));
         }
-        let data = self.get_json(&format!("/Shows/{series_id}/Episodes"), &query).await?;
+        let data = self
+            .get_json(&format!("/Shows/{series_id}/Episodes"), &query)
+            .await?;
         Ok(data["Items"]
             .as_array()
             .map(|l| {

@@ -7,7 +7,8 @@ use std::sync::Mutex;
 
 use anyhow::Result;
 
-const MAPPING_URL: &str = "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list.xml";
+const MAPPING_URL: &str =
+    "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list.xml";
 const UPDATE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -32,18 +33,31 @@ fn parse(xml: &str) -> Result<Mapping> {
     let doc = roxmltree::Document::parse(xml)?;
     let mut mapping = Mapping::default();
     for anime in doc.descendants().filter(|n| n.has_tag_name("anime")) {
-        let tvdb_id = anime.attribute("tvdbid").and_then(|v| v.parse::<i64>().ok());
+        let tvdb_id = anime
+            .attribute("tvdbid")
+            .and_then(|v| v.parse::<i64>().ok());
         let imdb_ids: Vec<Option<String>> = match anime.attribute("imdbid") {
             Some(v) => v.split(',').map(|s| Some(s.to_string())).collect(),
             None => vec![None],
         };
-        let tmdb_id = anime.attribute("tmdbid").and_then(|v| v.parse::<i64>().ok());
-        let Some(anidb_id) = anime.attribute("anidbid").and_then(|v| v.parse::<i64>().ok()) else { continue };
+        let tmdb_id = anime
+            .attribute("tmdbid")
+            .and_then(|v| v.parse::<i64>().ok());
+        let Some(anidb_id) = anime
+            .attribute("anidbid")
+            .and_then(|v| v.parse::<i64>().ok())
+        else {
+            continue;
+        };
         let default_season = anime.attribute("defaulttvdbseason");
         mapping.items.insert(
             anidb_id,
             AnidbItem {
-                tvdb_id: if default_season == Some("0") { None } else { tvdb_id },
+                tvdb_id: if default_season == Some("0") {
+                    None
+                } else {
+                    tvdb_id
+                },
                 tmdb_id,
                 imdb_id: imdb_ids[0].clone(),
                 tvdb_season: default_season.and_then(|s| s.parse().ok()),
@@ -61,14 +75,27 @@ fn parse(xml: &str) -> Result<Mapping> {
                     }
                     // ";<anidb episode>-<tvdb episode>" pairs
                     for pair in text.split(';').filter(|p| !p.is_empty()) {
-                        let Some(after) = pair.split('-').nth(1) else { continue };
-                        let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
-                        let Ok(episode) = digits.parse::<i64>() else { continue };
-                        let imdb = if imdb_index > imdb_ids.len() { None } else { imdb_ids.get(imdb_index).cloned().flatten() };
+                        let Some(after) = pair.split('-').nth(1) else {
+                            continue;
+                        };
+                        let digits: String =
+                            after.chars().take_while(char::is_ascii_digit).collect();
+                        let Ok(episode) = digits.parse::<i64>() else {
+                            continue;
+                        };
+                        let imdb = if imdb_index > imdb_ids.len() {
+                            None
+                        } else {
+                            imdb_ids.get(imdb_index).cloned().flatten()
+                        };
                         if tmdb_id.is_some() || imdb.is_some() {
                             mapping.specials.entry(tvdb_id).or_default().insert(
                                 episode,
-                                AnidbItem { tmdb_id, imdb_id: imdb, ..Default::default() },
+                                AnidbItem {
+                                    tmdb_id,
+                                    imdb_id: imdb,
+                                    ..Default::default()
+                                },
                             );
                             imdb_index += 1;
                         }
@@ -80,7 +107,14 @@ fn parse(xml: &str) -> Result<Mapping> {
                 if (has_imdb || tmdb_id.is_some()) && default_season == Some("0") {
                     let specials = mapping.specials.entry(tvdb_id).or_default();
                     for (i, imdb) in imdb_ids.iter().enumerate() {
-                        specials.insert(i as i64 + 1, AnidbItem { tmdb_id, imdb_id: imdb.clone(), ..Default::default() });
+                        specials.insert(
+                            i as i64 + 1,
+                            AnidbItem {
+                                tmdb_id,
+                                imdb_id: imdb.clone(),
+                                ..Default::default()
+                            },
+                        );
                     }
                 }
             }
@@ -100,14 +134,19 @@ async fn load(path: &Path) -> Result<()> {
 
 /// Downloads a new list when the old one is a day old, and loads it
 pub async fn sync(http: &reqwest::Client, config: &Path) -> Result<()> {
-    let Ok(_guard) = SYNCING.try_lock() else { return Ok(()) };
+    let Ok(_guard) = SYNCING.try_lock() else {
+        return Ok(());
+    };
     let path = config.join("anime-list.xml");
     if let Ok(meta) = tokio::fs::metadata(&path).await {
         let modified = meta.modified()?;
         if modified.elapsed().unwrap_or_default() < UPDATE_INTERVAL {
             let (loaded, known) = {
                 let guard = MAPPING.lock().unwrap();
-                (guard.as_ref().is_some_and(|m| !m.items.is_empty()), guard.as_ref().and_then(|m| m.modified))
+                (
+                    guard.as_ref().is_some_and(|m| !m.items.is_empty()),
+                    guard.as_ref().and_then(|m| m.modified),
+                )
             };
             if !loaded || known.is_some_and(|k| modified > k) {
                 load(&path).await?;
@@ -115,17 +154,45 @@ pub async fn sync(http: &reqwest::Client, config: &Path) -> Result<()> {
             return Ok(());
         }
     }
-    let bytes = http.get(MAPPING_URL).send().await?.error_for_status()?.bytes().await?;
+    let bytes = http
+        .get(MAPPING_URL)
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
     tokio::fs::write(&path, &bytes).await?;
     load(&path).await
 }
 
+/// Whether a list has been loaded (only when a library uses the Hama agent)
+pub fn is_loaded() -> bool {
+    MAPPING
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|m| !m.items.is_empty())
+}
+
 pub fn from_anidb(anidb_id: i64) -> Option<AnidbItem> {
-    MAPPING.lock().unwrap().as_ref()?.items.get(&anidb_id).cloned()
+    MAPPING
+        .lock()
+        .unwrap()
+        .as_ref()?
+        .items
+        .get(&anidb_id)
+        .cloned()
 }
 
 pub fn special_episode(tvdb_id: i64, episode: i64) -> Option<AnidbItem> {
-    MAPPING.lock().unwrap().as_ref()?.specials.get(&tvdb_id)?.get(&episode).cloned()
+    MAPPING
+        .lock()
+        .unwrap()
+        .as_ref()?
+        .specials
+        .get(&tvdb_id)?
+        .get(&episode)
+        .cloned()
 }
 
 #[cfg(test)]

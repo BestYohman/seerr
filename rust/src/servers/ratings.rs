@@ -52,15 +52,25 @@ pub fn jaro(a: &str, b: &str) -> f64 {
             k += 1;
         }
     }
-    (matches / a.len() as f64 + matches / b.len() as f64 + (matches - transpositions / 2.0) / matches) / 3.0
+    (matches / a.len() as f64
+        + matches / b.len() as f64
+        + (matches - transpositions / 2.0) / matches)
+        / 3.0
 }
 
 fn norm(s: &str) -> String {
-    s.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect()
+    s.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ')
+        .collect()
 }
 
 fn similarity(a: &str, b: &str) -> f64 {
-    if a == b { 1.0 } else { jaro(a, b) * INEXACT_TITLE_FACTOR }
+    if a == b {
+        1.0
+    } else {
+        jaro(a, b) * INEXACT_TITLE_FACTOR
+    }
 }
 
 fn score(hit: &Value, name: &str, year: Option<i64>) -> f64 {
@@ -73,13 +83,21 @@ fn score(hit: &Value, name: &str, year: Option<i64>) -> f64 {
     let title_score = titles
         .iter()
         .enumerate()
-        .map(|(i, t)| similarity(&norm(t), &norm(name)) * if i > 0 { ALTERNATE_TITLE_FACTOR } else { 1.0 })
+        .map(|(i, t)| {
+            similarity(&norm(t), &norm(name)) * if i > 0 { ALTERNATE_TITLE_FACTOR } else { 1.0 }
+        })
         .fold(f64::MIN, f64::max);
     let year_score = match year {
-        Some(y) => (1.0 - (hit["releaseYear"].as_i64().unwrap_or(0) - y).abs() as f64 * PER_YEAR_PENALTY).max(0.0),
+        Some(y) => (1.0
+            - (hit["releaseYear"].as_i64().unwrap_or(0) - y).abs() as f64 * PER_YEAR_PENALTY)
+            .max(0.0),
         None => 1.0,
     };
-    let extra = if hit["rottenTomatoes"].is_object() { 1.0 } else { 0.5 };
+    let extra = if hit["rottenTomatoes"].is_object() {
+        1.0
+    } else {
+        0.5
+    };
     title_score * year_score * extra
 }
 
@@ -91,8 +109,14 @@ fn best<'a>(hits: &'a [Value], name: &str, year: Option<i64>) -> Option<&'a Valu
         .map(|(_, h)| h)
 }
 
-async fn rt_search(http: &reqwest::Client, client_id: &str, query: &str, kind: &str) -> Result<Vec<Value>> {
-    let filters = urlencoding::encode(&format!("isEmsSearchable=1 AND type:\"{kind}\"")).into_owned();
+async fn rt_search(
+    http: &reqwest::Client,
+    client_id: &str,
+    query: &str,
+    kind: &str,
+) -> Result<Vec<Value>> {
+    let filters =
+        urlencoding::encode(&format!("isEmsSearchable=1 AND type:\"{kind}\"")).into_owned();
     let body = json!({
         "requests": [{ "indexName": "content_rt", "query": query, "params": format!("filters={filters}&hitsPerPage=20") }]
     });
@@ -104,7 +128,10 @@ async fn rt_search(http: &reqwest::Client, client_id: &str, query: &str, kind: &
             let v: Value = http
                 .post("https://79frdp12pn-dsn.algolia.net/1/indexes/*/queries")
                 .query(&[
-                    ("x-algolia-agent", "Algolia for JavaScript (4.14.3); Browser (lite)"),
+                    (
+                        "x-algolia-agent",
+                        "Algolia for JavaScript (4.14.3); Browser (lite)",
+                    ),
                     ("x-algolia-api-key", "175588f6e5f8319b27702e4cc4013561"),
                     ("x-algolia-application-id", "79FRDP12PN"),
                 ])
@@ -127,10 +154,17 @@ async fn rt_search(http: &reqwest::Client, client_id: &str, query: &str, kind: &
 }
 
 /// A movie's Rotten Tomatoes scores, or None when it cannot be found
-pub async fn rt_movie(http: &reqwest::Client, client_id: &str, name: &str, year: i64) -> Result<Option<Value>> {
+pub async fn rt_movie(
+    http: &reqwest::Client,
+    client_id: &str,
+    name: &str,
+    year: i64,
+) -> Result<Option<Value>> {
     let query = regex_lite_the(name);
     let hits = rt_search(http, client_id, &query, "movie").await?;
-    let Some(movie) = best(&hits, name, Some(year)) else { return Ok(None) };
+    let Some(movie) = best(&hits, name, Some(year)) else {
+        return Ok(None);
+    };
     let rt = &movie["rottenTomatoes"];
     if !rt.is_object() {
         return Ok(None);
@@ -148,9 +182,16 @@ pub async fn rt_movie(http: &reqwest::Client, client_id: &str, name: &str, year:
     })))
 }
 
-pub async fn rt_tv(http: &reqwest::Client, client_id: &str, name: &str, year: Option<i64>) -> Result<Option<Value>> {
+pub async fn rt_tv(
+    http: &reqwest::Client,
+    client_id: &str,
+    name: &str,
+    year: Option<i64>,
+) -> Result<Option<Value>> {
     let hits = rt_search(http, client_id, name, "tv").await?;
-    let Some(show) = best(&hits, name, year) else { return Ok(None) };
+    let Some(show) = best(&hits, name, year) else {
+        return Ok(None);
+    };
     let rt = &show["rottenTomatoes"];
     if !rt.is_object() {
         return Ok(None);

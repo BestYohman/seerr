@@ -141,7 +141,8 @@ impl PlexTv {
 
     /// The servers on the account, for choosing one in the Plex settings
     pub async fn devices(&self) -> anyhow::Result<Vec<Value>> {
-        let response = self.http
+        let response = self
+            .http
             .get(format!("{PLEX_TV}/api/resources?includeHttps=1"))
             .header("X-Plex-Token", &self.token)
             .send()
@@ -153,10 +154,17 @@ impl PlexTv {
             n.attribute(a)
                 .and_then(|v| v.parse::<i64>().ok())
                 .and_then(|s| time::OffsetDateTime::from_unix_timestamp(s).ok())
-                .map(|t| serde_json::json!(crate::db::iso(&format!(
-                    "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
-                    t.year(), t.month() as u8, t.day(), t.hour(), t.minute(), t.second()
-                ))))
+                .map(|t| {
+                    serde_json::json!(crate::db::iso(&format!(
+                        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+                        t.year(),
+                        t.month() as u8,
+                        t.day(),
+                        t.hour(),
+                        t.minute(),
+                        t.second()
+                    )))
+                })
                 .unwrap_or(Value::Null)
         };
         Ok(doc
@@ -201,7 +209,8 @@ impl PlexTv {
 
     /// Plex users shared on the main account, for importing them
     pub async fn users(&self) -> anyhow::Result<Vec<Value>> {
-        let xml = self.http
+        let xml = self
+            .http
             .get(format!("{PLEX_TV}/api/users"))
             .header("X-Plex-Token", &self.token)
             .send()
@@ -214,11 +223,20 @@ impl PlexTv {
             .descendants()
             .filter(|n| n.has_tag_name("User"))
             .map(|u| {
-                let attrs: serde_json::Map<String, Value> = u.attributes().map(|a| (a.name().to_string(), Value::from(a.value()))).collect();
+                let attrs: serde_json::Map<String, Value> = u
+                    .attributes()
+                    .map(|a| (a.name().to_string(), Value::from(a.value())))
+                    .collect();
                 let servers: Vec<Value> = u
                     .children()
                     .filter(|c| c.has_tag_name("Server"))
-                    .map(|s| Value::Object(s.attributes().map(|a| (a.name().to_string(), Value::from(a.value()))).collect()))
+                    .map(|s| {
+                        Value::Object(
+                            s.attributes()
+                                .map(|a| (a.name().to_string(), Value::from(a.value())))
+                                .collect(),
+                        )
+                    })
                     .collect();
                 serde_json::json!({ "$": attrs, "Server": servers })
             })
@@ -232,8 +250,11 @@ impl PlexTv {
         let detail = match store.get(&cache_key) {
             Some(v) => v,
             None => {
-                let r = self.http
-                    .get(format!("https://discover.provider.plex.tv/library/metadata/{key}"))
+                let r = self
+                    .http
+                    .get(format!(
+                        "https://discover.provider.plex.tv/library/metadata/{key}"
+                    ))
                     .header("X-Plex-Token", &self.token)
                     .header("Accept", "application/json")
                     .send()
@@ -247,7 +268,9 @@ impl PlexTv {
                 v
             }
         };
-        let metadata = detail["MediaContainer"]["Metadata"].get(0).or_else(|| detail["MediaContainer"]["Video"].get(0))?;
+        let metadata = detail["MediaContainer"]["Metadata"]
+            .get(0)
+            .or_else(|| detail["MediaContainer"]["Video"].get(0))?;
         let guid = |prefix: &str| {
             metadata["Guid"].as_array().and_then(|l| {
                 l.iter()
@@ -274,9 +297,13 @@ impl PlexTv {
     pub async fn watchlist(&self, offset: i64, size: i64) -> Value {
         let store = crate::cache::get("plexwatchlist");
         let mut cached = store.get(&self.token);
-        let mut request = self.http
+        let mut request = self
+            .http
             .get("https://discover.provider.plex.tv/library/sections/watchlist/all")
-            .query(&[("X-Plex-Container-Start", offset.to_string()), ("X-Plex-Container-Size", size.to_string())])
+            .query(&[
+                ("X-Plex-Container-Start", offset.to_string()),
+                ("X-Plex-Container-Size", size.to_string()),
+            ])
             .header("X-Plex-Token", &self.token)
             .header("Accept", "application/json");
         if let Some(etag) = cached.as_ref().and_then(|c| c["etag"].as_str()) {
@@ -284,20 +311,33 @@ impl PlexTv {
         }
         match request.send().await {
             Ok(r) if r.status().is_success() => {
-                let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
-                if let Ok(body) = r.json::<Value>().await {
-                    if body["MediaContainer"].is_object() {
-                        let c = serde_json::json!({ "etag": etag, "response": body });
-                        store.set(&self.token, c.clone());
-                        cached = Some(c);
-                    }
+                let etag = r
+                    .headers()
+                    .get("etag")
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string);
+                if let Ok(body) = r.json::<Value>().await
+                    && body["MediaContainer"].is_object()
+                {
+                    let c = serde_json::json!({ "etag": etag, "response": body });
+                    store.set(&self.token, c.clone());
+                    cached = Some(c);
                 }
             }
             Ok(r) if r.status().as_u16() == 304 => {}
-            _ => return serde_json::json!({ "offset": offset, "size": size, "totalSize": 0, "items": [] }),
+            _ => {
+                return serde_json::json!({ "offset": offset, "size": size, "totalSize": 0, "items": [] });
+            }
         }
-        let container = cached.as_ref().map(|c| c["response"]["MediaContainer"].clone()).unwrap_or(Value::Null);
-        let items = container["Metadata"].as_array().or(container["Video"].as_array()).cloned().unwrap_or_default();
+        let container = cached
+            .as_ref()
+            .map(|c| c["response"]["MediaContainer"].clone())
+            .unwrap_or(Value::Null);
+        let items = container["Metadata"]
+            .as_array()
+            .or(container["Video"].as_array())
+            .cloned()
+            .unwrap_or_default();
         let mut details = Vec::new();
         for chunk in items.chunks(5) {
             let found = futures_join(chunk.iter().map(|i| self.watchlist_item(i)).collect()).await;
@@ -313,7 +353,8 @@ impl PlexTv {
 
     /// Whether the token still works
     pub async fn ping(&self) -> anyhow::Result<()> {
-        let v: Value = self.http
+        let v: Value = self
+            .http
             .get(format!("{PLEX_TV}/api/v2/ping"))
             .header("X-Plex-Token", &self.token)
             .header("X-Plex-Client-Identifier", uuid::Uuid::new_v4().to_string())

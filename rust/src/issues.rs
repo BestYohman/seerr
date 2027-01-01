@@ -13,19 +13,47 @@ use crate::user::User;
 async fn title_and_image(app: &AppRef, media: &Media) -> Option<(String, String)> {
     let tmdb = crate::metadata::tmdb(app);
     let (details, title, date) = if media.is_movie() {
-        (tmdb.movie(media.tmdb_id, None).await.ok()?, "title", "release_date")
+        (
+            tmdb.movie(media.tmdb_id, None).await.ok()?,
+            "title",
+            "release_date",
+        )
     } else {
-        (tmdb.tv(media.tmdb_id, None).await.ok()?, "name", "first_air_date")
+        (
+            tmdb.tv(media.tmdb_id, None).await.ok()?,
+            "name",
+            "first_air_date",
+        )
     };
-    let year: String = details[date].as_str().unwrap_or("").chars().take(4).collect();
+    let year: String = details[date]
+        .as_str()
+        .unwrap_or("")
+        .chars()
+        .take(4)
+        .collect();
     Some((
-        format!("{}{}", details[title].as_str().unwrap_or(""), if year.is_empty() { String::new() } else { format!(" ({year})") }),
-        format!("https://image.tmdb.org/t/p/w600_and_h900_bestv2{}", details["poster_path"].as_str().unwrap_or("")),
+        format!(
+            "{}{}",
+            details[title].as_str().unwrap_or(""),
+            if year.is_empty() {
+                String::new()
+            } else {
+                format!(" ({year})")
+            }
+        ),
+        format!(
+            "https://image.tmdb.org/t/p/w600_and_h900_bestv2{}",
+            details["poster_path"].as_str().unwrap_or("")
+        ),
     ))
 }
 
 fn type_prefix(issue_type: i64) -> String {
-    if issue_type != 4 { format!("{} ", issue::type_name(issue_type)) } else { String::new() }
+    if issue_type != 4 {
+        format!("{} ", issue::type_name(issue_type))
+    } else {
+        String::new()
+    }
 }
 
 async fn user(app: &AppRef, id: Option<i64>) -> Option<User> {
@@ -45,19 +73,35 @@ async fn info(app: &AppRef, issue: &Issue) -> IssueInfo {
 }
 
 pub async fn comments(app: &AppRef, issue_id: i64) -> Vec<IssueComment> {
-    find_where(&app.db, r#""issueId" = $1 ORDER BY "id""#, &[json!(issue_id)]).await.unwrap_or_default()
+    find_where(
+        &app.db,
+        r#""issueId" = $1 ORDER BY "id""#,
+        &[json!(issue_id)],
+    )
+    .await
+    .unwrap_or_default()
 }
 
 /// ISSUE_CREATED, ISSUE_RESOLVED or ISSUE_REOPENED
 pub async fn notify_issue(app: &AppRef, issue: &Issue, kind: Kind) {
-    let Ok(Some(media)) = find::<Media>(&app.db, issue.media_id.unwrap_or(0)).await else { return };
-    let Some((title, image)) = title_and_image(app, &media).await else { return };
+    let Ok(Some(media)) = find::<Media>(&app.db, issue.media_id.unwrap_or(0)).await else {
+        return;
+    };
+    let Some((title, image)) = title_and_image(app, &media).await else {
+        return;
+    };
     let first = comments(app, issue.id).await.into_iter().next();
     let mut extra = Vec::new();
     if !media.is_movie() && issue.problem_season > 0 {
-        extra.push(("Affected Season".to_string(), issue.problem_season.to_string()));
+        extra.push((
+            "Affected Season".to_string(),
+            issue.problem_season.to_string(),
+        ));
         if issue.problem_episode > 0 {
-            extra.push(("Affected Episode".to_string(), issue.problem_episode.to_string()));
+            extra.push((
+                "Affected Episode".to_string(),
+                issue.problem_episode.to_string(),
+            ));
         }
     }
     let info = info(app, issue).await;
@@ -93,9 +137,19 @@ pub async fn notify_issue(app: &AppRef, issue: &Issue, kind: Kind) {
 }
 
 /// Adds an issue and tells people about it
-pub async fn create(app: &AppRef, issue: &mut Issue, message: &str, author: &User) -> anyhow::Result<()> {
+pub async fn create(
+    app: &AppRef,
+    issue: &mut Issue,
+    message: &str,
+    author: &User,
+) -> anyhow::Result<()> {
     save(&app.db, issue).await?;
-    let mut comment = IssueComment { message: message.to_string(), user_id: Some(author.id), issue_id: Some(issue.id), ..Default::default() };
+    let mut comment = IssueComment {
+        message: message.to_string(),
+        user_id: Some(author.id),
+        issue_id: Some(issue.id),
+        ..Default::default()
+    };
     save(&app.db, &mut comment).await?;
     notify_issue(app, issue, Kind::IssueCreated).await;
     Ok(())
@@ -117,28 +171,41 @@ pub async fn update(app: &AppRef, issue: &mut Issue) -> anyhow::Result<()> {
 /// Adds a comment; every comment after the first is announced
 pub async fn add_comment(app: &AppRef, comment: &mut IssueComment) -> anyhow::Result<()> {
     save(&app.db, comment).await?;
-    let Some(issue) = find::<Issue>(&app.db, comment.issue_id.unwrap_or(0)).await? else { return Ok(()) };
+    let Some(issue) = find::<Issue>(&app.db, comment.issue_id.unwrap_or(0)).await? else {
+        return Ok(());
+    };
     let all = comments(app, issue.id).await;
-    let Some(first) = all.first() else { return Ok(()) };
+    let Some(first) = all.first() else {
+        return Ok(());
+    };
     if first.id == comment.id {
         return Ok(());
     }
-    let Some(media) = find::<Media>(&app.db, issue.media_id.unwrap_or(0)).await? else { return Ok(()) };
-    let Some((title, image)) = title_and_image(app, &media).await else { return Ok(()) };
+    let Some(media) = find::<Media>(&app.db, issue.media_id.unwrap_or(0)).await? else {
+        return Ok(());
+    };
+    let Some((title, image)) = title_and_image(app, &media).await else {
+        return Ok(());
+    };
     let info = info(app, &issue).await;
     let author = user(app, comment.user_id).await;
-    let notify_user = info
-        .created_by
-        .clone()
-        .filter(|c| !c.has_permission(Permission::ManageIssues) && Some(c.id) != author.as_ref().map(|a| a.id));
+    let notify_user = info.created_by.clone().filter(|c| {
+        !c.has_permission(Permission::ManageIssues) && Some(c.id) != author.as_ref().map(|a| a.id)
+    });
     notify::send(
         app,
         Kind::IssueComment,
         Payload {
-            event: Some(format!("New Comment on {}Issue", type_prefix(issue.issue_type))),
+            event: Some(format!(
+                "New Comment on {}Issue",
+                type_prefix(issue.issue_type)
+            )),
             subject: title,
             message: Some(first.message.clone()),
-            comment: Some(CommentInfo { message: comment.message.clone(), user: author }),
+            comment: Some(CommentInfo {
+                message: comment.message.clone(),
+                user: author,
+            }),
             issue: Some(info),
             media: Some(crate::requests::media_info(&media)),
             image: Some(image),
@@ -155,10 +222,19 @@ pub async fn add_comment(app: &AppRef, comment: &mut IssueComment) -> anyhow::Re
 pub async fn issue_json(app: &AppRef, issue: &Issue, with_comments: bool) -> Value {
     let mut m = issue.json();
     let user_json = |u: Option<User>| u.map(|u| u.filtered()).unwrap_or(Value::Null);
-    m.insert("createdBy".into(), user_json(user(app, issue.created_by_id).await));
-    m.insert("modifiedBy".into(), user_json(user(app, issue.modified_by_id).await));
+    m.insert(
+        "createdBy".into(),
+        user_json(user(app, issue.created_by_id).await),
+    );
+    m.insert(
+        "modifiedBy".into(),
+        user_json(user(app, issue.modified_by_id).await),
+    );
     if let Ok(Some(media)) = find::<Media>(&app.db, issue.media_id.unwrap_or(0)).await {
-        m.insert("media".into(), Value::Object(crate::requests::media_json(app, &media).await));
+        m.insert(
+            "media".into(),
+            Value::Object(crate::requests::media_json(app, &media).await),
+        );
     }
     if with_comments {
         let mut list = Vec::new();

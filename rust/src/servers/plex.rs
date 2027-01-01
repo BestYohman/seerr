@@ -18,7 +18,11 @@ impl Plex {
             http: http.clone(),
             base: format!(
                 "{}://{}:{}",
-                if plex["useSsl"].as_bool() == Some(true) { "https" } else { "http" },
+                if plex["useSsl"].as_bool() == Some(true) {
+                    "https"
+                } else {
+                    "http"
+                },
                 plex["ip"].as_str().unwrap_or(""),
                 plex["port"].as_i64().unwrap_or(32400)
             ),
@@ -62,7 +66,10 @@ impl Plex {
 
     pub async fn libraries(&self) -> Result<Vec<Value>> {
         let data = self.get("/library/sections", &[]).await?;
-        Ok(data["MediaContainer"]["Directory"].as_array().cloned().unwrap_or_default())
+        Ok(data["MediaContainer"]["Directory"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default())
     }
 
     /// Movie and show libraries as Seerr keeps them in settings, keeping what was turned on
@@ -70,16 +77,22 @@ impl Plex {
         Value::Array(
             found
                 .iter()
-                .filter(|l| (l["type"] == "movie" || l["type"] == "show") && l["agent"] != "com.plexapp.agents.none")
+                .filter(|l| {
+                    (l["type"] == "movie" || l["type"] == "show")
+                        && l["agent"] != "com.plexapp.agents.none"
+                })
                 .map(|l| {
-                    let old = existing.as_array().and_then(|e| e.iter().find(|o| o["id"] == l["key"]));
+                    let old = existing
+                        .as_array()
+                        .and_then(|e| e.iter().find(|o| o["id"] == l["key"]));
                     let mut lib = json!({
                         "id": l["key"],
                         "name": l["title"],
                         "enabled": old.and_then(|o| o["enabled"].as_bool()).unwrap_or(false),
                         "type": l["type"],
                     });
-                    if let Some(scan) = old.and_then(|o| o.get("lastScan")).filter(|v| !v.is_null()) {
+                    if let Some(scan) = old.and_then(|o| o.get("lastScan")).filter(|v| !v.is_null())
+                    {
                         lib["lastScan"] = scan.clone();
                     }
                     lib
@@ -88,23 +101,41 @@ impl Plex {
         )
     }
 
-    pub async fn library_contents(&self, id: &str, offset: i64, size: i64) -> Result<(i64, Vec<Value>)> {
+    pub async fn library_contents(
+        &self,
+        id: &str,
+        offset: i64,
+        size: i64,
+    ) -> Result<(i64, Vec<Value>)> {
         let data = self
             .get(
                 &format!("/library/sections/{id}/all?includeGuids=1"),
-                &[("X-Plex-Container-Start", offset.to_string()), ("X-Plex-Container-Size", size.to_string())],
+                &[
+                    ("X-Plex-Container-Start", offset.to_string()),
+                    ("X-Plex-Container-Size", size.to_string()),
+                ],
             )
             .await?;
         Ok((
             data["MediaContainer"]["totalSize"].as_i64().unwrap_or(0),
-            data["MediaContainer"]["Metadata"].as_array().cloned().unwrap_or_default(),
+            data["MediaContainer"]["Metadata"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default(),
         ))
     }
 
     pub async fn metadata(&self, key: &str, include_children: bool) -> Result<Value> {
         let data = self
             .get(
-                &format!("/library/metadata/{key}{}", if include_children { "?includeChildren=1" } else { "" }),
+                &format!(
+                    "/library/metadata/{key}{}",
+                    if include_children {
+                        "?includeChildren=1"
+                    } else {
+                        ""
+                    }
+                ),
                 &[],
             )
             .await?;
@@ -112,22 +143,42 @@ impl Plex {
     }
 
     pub async fn children(&self, key: &str) -> Result<Vec<Value>> {
-        let data = self.get(&format!("/library/metadata/{key}/children"), &[]).await?;
-        Ok(data["MediaContainer"]["Metadata"].as_array().cloned().unwrap_or_default())
+        let data = self
+            .get(&format!("/library/metadata/{key}/children"), &[])
+            .await?;
+        Ok(data["MediaContainer"]["Metadata"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default())
     }
 
-    pub async fn recently_added(&self, id: &str, added_after_ms: i64, media_type: &str) -> Result<Vec<Value>> {
+    pub async fn recently_added(
+        &self,
+        id: &str,
+        added_after_ms: i64,
+        media_type: &str,
+    ) -> Result<Vec<Value>> {
         let data = self
             .get(
                 &format!(
                     "/library/sections/{id}/all?type={}{}&sort=addedAt%3Adesc&addedAt>>={}",
                     if media_type == "show" { "4" } else { "1" },
-                    if media_type == "movie" { "&includeGuids=1" } else { "" },
+                    if media_type == "movie" {
+                        "&includeGuids=1"
+                    } else {
+                        ""
+                    },
                     added_after_ms / 1000
                 ),
-                &[("X-Plex-Container-Start", "0".into()), ("X-Plex-Container-Size", "500".into())],
+                &[
+                    ("X-Plex-Container-Start", "0".into()),
+                    ("X-Plex-Container-Size", "500".into()),
+                ],
             )
             .await?;
-        Ok(data["MediaContainer"]["Metadata"].as_array().cloned().unwrap_or_default())
+        Ok(data["MediaContainer"]["Metadata"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default())
     }
 }

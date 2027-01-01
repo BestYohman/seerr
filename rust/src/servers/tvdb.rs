@@ -17,13 +17,43 @@ static TOKEN: Mutex<Option<String>> = Mutex::const_new(None);
 
 fn tvdb_language(tmdb: &str) -> &'static str {
     match tmdb {
-        "ar" => "ara", "bg" => "bul", "ca" => "cat", "cs" => "ces", "da" => "dan", "de" => "deu",
-        "el" => "ell", "en" => "eng", "es" => "spa", "et" => "est", "fi" => "fin", "fr" => "fra",
-        "he" => "heb", "hi" => "hin", "hr" => "hrv", "hu" => "hun", "it" => "ita", "ja" => "jpn",
-        "ko" => "kor", "lb" => "ltz", "lt" => "lit", "nl" => "nld", "pl" => "pol", "ro" => "ron",
-        "ru" => "rus", "sq" => "sqi", "sr" => "srp", "sv" => "swe", "tr" => "tur", "uk" => "ukr",
-        "vi" => "vie", "es-MX" | "es-mx" => "spa", "nb-NO" | "nb-no" => "nor", "pt-BR" | "pt-br" => "pt",
-        "pt-PT" | "pt-pt" => "por", "zh-CN" | "zh-cn" => "zho", "zh-TW" | "zh-tw" => "zhtw",
+        "ar" => "ara",
+        "bg" => "bul",
+        "ca" => "cat",
+        "cs" => "ces",
+        "da" => "dan",
+        "de" => "deu",
+        "el" => "ell",
+        "en" => "eng",
+        "es" => "spa",
+        "et" => "est",
+        "fi" => "fin",
+        "fr" => "fra",
+        "he" => "heb",
+        "hi" => "hin",
+        "hr" => "hrv",
+        "hu" => "hun",
+        "it" => "ita",
+        "ja" => "jpn",
+        "ko" => "kor",
+        "lb" => "ltz",
+        "lt" => "lit",
+        "nl" => "nld",
+        "pl" => "pol",
+        "ro" => "ron",
+        "ru" => "rus",
+        "sq" => "sqi",
+        "sr" => "srp",
+        "sv" => "swe",
+        "tr" => "tur",
+        "uk" => "ukr",
+        "vi" => "vie",
+        "es-MX" | "es-mx" => "spa",
+        "nb-NO" | "nb-no" => "nor",
+        "pt-BR" | "pt-br" => "pt",
+        "pt-PT" | "pt-pt" => "por",
+        "zh-CN" | "zh-cn" => "zho",
+        "zh-TW" | "zh-tw" => "zhtw",
         _ => DEFAULT_LANGUAGE,
     }
 }
@@ -39,13 +69,26 @@ pub async fn login(http: &reqwest::Client, pin: Option<&str>) -> Result<String> 
     if let Some(pin) = pin {
         body["pin"] = json!(pin);
     }
-    let response: Value = http.post(format!("{BASE}/login")).json(&body).send().await?.error_for_status()?.json().await?;
-    response["data"]["token"].as_str().map(str::to_string).ok_or_else(|| anyhow!("[TVDB] Login failed"))
+    let response: Value = http
+        .post(format!("{BASE}/login"))
+        .json(&body)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    response["data"]["token"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| anyhow!("[TVDB] Login failed"))
 }
 
 impl Tvdb {
     pub fn new(http: &reqwest::Client, tmdb: Tmdb) -> Self {
-        Tvdb { http: http.clone(), tmdb }
+        Tvdb {
+            http: http.clone(),
+            tmdb,
+        }
     }
 
     /// Signs in again when the token expires within a week
@@ -57,7 +100,9 @@ impl Tvdb {
                 .nth(1)
                 .and_then(|p| {
                     use base64::Engine;
-                    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(p.trim_end_matches('=')).ok()
+                    base64::engine::general_purpose::URL_SAFE_NO_PAD
+                        .decode(p.trim_end_matches('='))
+                        .ok()
                 })
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                 .and_then(|v| v["exp"].as_i64());
@@ -92,14 +137,25 @@ impl Tvdb {
     }
 
     async fn show_data(&self, tvdb_id: i64) -> Result<Value> {
-        Ok(self.get(&format!("/series/{tvdb_id}/extended?meta=episodes&short=true"), &[]).await?["data"].clone())
+        Ok(self
+            .get(
+                &format!("/series/{tvdb_id}/extended?meta=episodes&short=true"),
+                &[],
+            )
+            .await?["data"]
+            .clone())
     }
 
     fn seasons(data: &Value) -> Vec<Value> {
-        let (Some(seasons), Some(episodes)) = (data["seasons"].as_array(), data["episodes"].as_array()) else {
+        let (Some(seasons), Some(episodes)) =
+            (data["seasons"].as_array(), data["episodes"].as_array())
+        else {
             return Vec::new();
         };
-        let mut official: Vec<&Value> = seasons.iter().filter(|s| s["type"]["type"] == "official").collect();
+        let mut official: Vec<&Value> = seasons
+            .iter()
+            .filter(|s| s["type"]["type"] == "official")
+            .collect();
         official.sort_by_key(|s| s["number"].as_i64().unwrap_or(-1));
         official
             .into_iter()
@@ -161,7 +217,12 @@ impl Tvdb {
         })
     }
 
-    pub async fn season(&self, tv_id: i64, season_number: i64, language: Option<&str>) -> Result<Value> {
+    pub async fn season(
+        &self,
+        tv_id: i64,
+        season_number: i64,
+        language: Option<&str>,
+    ) -> Result<Value> {
         let language = language.unwrap_or(DEFAULT_LANGUAGE);
         let show = self.tmdb.tv(tv_id, Some(language)).await?;
         let Some(tvdb_id) = show["external_ids"]["tvdb_id"].as_i64() else {
@@ -170,15 +231,24 @@ impl Tvdb {
         let result: Result<Value> = async {
             let data = self.show_data(tvdb_id).await?;
             let Some(season) = data["seasons"].as_array().and_then(|l| {
-                l.iter().find(|s| s["number"].as_i64() == Some(season_number) && s["type"]["type"] == "official")
+                l.iter().find(|s| {
+                    s["number"].as_i64() == Some(season_number) && s["type"]["type"] == "official"
+                })
             }) else {
                 return Ok(Self::empty_season(tv_id));
             };
             let wanted = tvdb_language(language);
             let mut episodes: Vec<Value> = Vec::new();
             for page in 0..50 {
-                let resp = self.get(&format!("/series/{tvdb_id}/episodes/default/{wanted}"), &[("page", page.to_string())]).await?;
-                let Some(list) = resp["data"]["episodes"].as_array() else { break };
+                let resp = self
+                    .get(
+                        &format!("/series/{tvdb_id}/episodes/default/{wanted}"),
+                        &[("page", page.to_string())],
+                    )
+                    .await?;
+                let Some(list) = resp["data"]["episodes"].as_array() else {
+                    break;
+                };
                 episodes.extend(list.iter().cloned());
                 if resp["links"]["next"].is_null() || list.is_empty() {
                     break;

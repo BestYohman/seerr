@@ -24,9 +24,17 @@ pub async fn tv(app: &AppRef, tv_id: i64, language: Option<&str>, anime: bool) -
     }
 }
 
-pub async fn season(app: &AppRef, tv_id: i64, season: i64, language: Option<&str>, anime: bool) -> Result<Value> {
+pub async fn season(
+    app: &AppRef,
+    tv_id: i64,
+    season: i64,
+    language: Option<&str>,
+    anime: bool,
+) -> Result<Value> {
     if uses_tvdb(app, if anime { "anime" } else { "tv" }) {
-        Tvdb::new(&app.http, tmdb(app)).season(tv_id, season, language).await
+        Tvdb::new(&app.http, tmdb(app))
+            .season(tv_id, season, language)
+            .await
     } else {
         tmdb(app).season(tv_id, season, language).await
     }
@@ -34,7 +42,9 @@ pub async fn season(app: &AppRef, tv_id: i64, season: i64, language: Option<&str
 
 pub async fn show_by_tvdb(app: &AppRef, tvdb_id: i64, language: Option<&str>) -> Result<Value> {
     if uses_tvdb(app, "tv") {
-        Tvdb::new(&app.http, tmdb(app)).show_by_tvdb(tvdb_id, language).await
+        Tvdb::new(&app.http, tmdb(app))
+            .show_by_tvdb(tvdb_id, language)
+            .await
     } else {
         tmdb(app).show_by_tvdb(tvdb_id, language).await
     }

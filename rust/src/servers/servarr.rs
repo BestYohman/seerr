@@ -289,10 +289,11 @@ impl Servarr {
             if response["monitored"].as_bool() != Some(true) {
                 bail!("Failed to update existing movie in Radarr");
             }
-            if search_now && response["isAvailable"].as_bool() == Some(true) {
-                if let Some(id) = response["id"].as_i64() {
-                    let _ = self.search_movie(id).await;
-                }
+            if search_now
+                && response["isAvailable"].as_bool() == Some(true)
+                && let Some(id) = response["id"].as_i64()
+            {
+                let _ = self.search_movie(id).await;
             }
             return Ok(response);
         }

@@ -30,11 +30,20 @@ impl AudiobookshelfIndex {
         for item in items {
             let metadata = &item["media"]["metadata"];
             let id = item["id"].as_str().unwrap_or("").to_string();
-            if let Some(asin) = metadata["asin"].as_str().map(|a| a.trim().to_uppercase()).filter(|a| !a.is_empty()) {
+            if let Some(asin) = metadata["asin"]
+                .as_str()
+                .map(|a| a.trim().to_uppercase())
+                .filter(|a| !a.is_empty())
+            {
                 index.by_asin.insert(asin, id.clone());
             }
             let authors = author_keys(
-                &metadata["authorName"].as_str().unwrap_or("").split(',').map(|n| n.trim().to_string()).collect::<Vec<_>>(),
+                &metadata["authorName"]
+                    .as_str()
+                    .unwrap_or("")
+                    .split(',')
+                    .map(|n| n.trim().to_string())
+                    .collect::<Vec<_>>(),
             );
             let series: Vec<String> = metadata["seriesName"]
                 .as_str()
@@ -50,7 +59,11 @@ impl AudiobookshelfIndex {
                 series,
             });
             for key in keys {
-                index.by_title.entry(key).or_default().push((id.clone(), authors.clone()));
+                index
+                    .by_title
+                    .entry(key)
+                    .or_default()
+                    .push((id.clone(), authors.clone()));
             }
         }
         index
@@ -63,7 +76,10 @@ impl AudiobookshelfIndex {
     pub fn find_by_title(&self, book: &Matchable) -> Option<String> {
         let authors = author_keys(&book.authors);
         for key in title_keys(book) {
-            if let Some(entry) = self.by_title.get(&key).and_then(|l| l.iter().find(|(_, a)| authors.iter().any(|k| a.contains(k)))) {
+            if let Some(entry) = self.by_title.get(&key).and_then(|l| {
+                l.iter()
+                    .find(|(_, a)| authors.iter().any(|k| a.contains(k)))
+            }) {
                 return Some(entry.0.clone());
             }
         }
@@ -79,7 +95,11 @@ struct Cached<T> {
 
 impl<T> Default for Cached<T> {
     fn default() -> Self {
-        Cached { value: None, loaded_at: None, failed_at: None }
+        Cached {
+            value: None,
+            loaded_at: None,
+            failed_at: None,
+        }
     }
 }
 
@@ -95,16 +115,21 @@ fn store() -> &'static Store {
     STORE.get_or_init(Store::default)
 }
 
-async fn load<T, F>(cached: &Mutex<Cached<T>>, ttl: Duration, name: &str, loader: F) -> Option<Arc<T>>
+async fn load<T, F>(
+    cached: &Mutex<Cached<T>>,
+    ttl: Duration,
+    name: &str,
+    loader: F,
+) -> Option<Arc<T>>
 where
     F: std::future::Future<Output = anyhow::Result<T>>,
 {
     let mut c = cached.lock().await;
     let now = Instant::now();
-    if let (Some(v), Some(at)) = (&c.value, c.loaded_at) {
-        if now - at < ttl {
-            return Some(v.clone());
-        }
+    if let (Some(v), Some(at)) = (&c.value, c.loaded_at)
+        && now - at < ttl
+    {
+        return Some(v.clone());
     }
     if !ttl.is_zero() && c.failed_at.is_some_and(|f| now - f < RETRY_AFTER) {
         return None;
@@ -127,9 +152,15 @@ where
 
 pub fn reset() {
     let s = store();
-    if let Ok(mut c) = s.listenarr.try_lock() { *c = Cached::default(); }
-    if let Ok(mut c) = s.queue.try_lock() { *c = Cached::default(); }
-    if let Ok(mut c) = s.audiobookshelf.try_lock() { *c = Cached::default(); }
+    if let Ok(mut c) = s.listenarr.try_lock() {
+        *c = Cached::default();
+    }
+    if let Ok(mut c) = s.queue.try_lock() {
+        *c = Cached::default();
+    }
+    if let Ok(mut c) = s.audiobookshelf.try_lock() {
+        *c = Cached::default();
+    }
 }
 
 pub async fn expire_listenarr() {
@@ -148,13 +179,18 @@ pub async fn listenarr_books(app: &AppRef, fresh: bool) -> Option<Arc<HashMap<St
         return None;
     }
     let client = Listenarr::new(&app.http, &settings);
-    load(&store().listenarr, if fresh { Duration::ZERO } else { LISTENARR_TTL }, "Listenarr", async move {
-        let books = client.library().await?;
-        Ok(books
-            .into_iter()
-            .filter_map(|b| b["asin"].as_str().map(|a| (a.to_uppercase(), b.clone())))
-            .collect())
-    })
+    load(
+        &store().listenarr,
+        if fresh { Duration::ZERO } else { LISTENARR_TTL },
+        "Listenarr",
+        async move {
+            let books = client.library().await?;
+            Ok(books
+                .into_iter()
+                .filter_map(|b| b["asin"].as_str().map(|a| (a.to_uppercase(), b.clone())))
+                .collect())
+        },
+    )
     .await
 }
 
@@ -164,9 +200,11 @@ pub async fn queue(app: &AppRef) -> Arc<Vec<Value>> {
         return Arc::new(Vec::new());
     }
     let client = Listenarr::new(&app.http, &settings);
-    load(&store().queue, LISTENARR_TTL, "Listenarr", async move { client.queue().await })
-        .await
-        .unwrap_or_default()
+    load(&store().queue, LISTENARR_TTL, "Listenarr", async move {
+        client.queue().await
+    })
+    .await
+    .unwrap_or_default()
 }
 
 pub async fn audiobookshelf(app: &AppRef, fresh: bool) -> Option<Arc<AudiobookshelfIndex>> {
@@ -175,9 +213,16 @@ pub async fn audiobookshelf(app: &AppRef, fresh: bool) -> Option<Arc<Audiobooksh
         return None;
     }
     let client = Audiobookshelf::new(&app.http, &settings);
-    let loaded = load(&store().audiobookshelf, if fresh { Duration::ZERO } else { AUDIOBOOKSHELF_TTL }, "Audiobookshelf", async move {
-        Ok(AudiobookshelfIndex::new(&client.audiobooks().await?))
-    })
+    let loaded = load(
+        &store().audiobookshelf,
+        if fresh {
+            Duration::ZERO
+        } else {
+            AUDIOBOOKSHELF_TTL
+        },
+        "Audiobookshelf",
+        async move { Ok(AudiobookshelfIndex::new(&client.audiobooks().await?)) },
+    )
     .await;
     match loaded {
         Some(v) => Some(v),
@@ -203,17 +248,32 @@ pub async fn add_availability(app: &AppRef, db: &Db, books: Vec<Value>) -> Vec<V
         return books;
     }
     let asins: Vec<Value> = books.iter().map(|b| b["asin"].clone()).collect();
-    let (listenarr, queue, shelf) = tokio::join!(listenarr_books(app, false), queue(app), audiobookshelf(app, false));
-    let stored: Vec<Book> = crate::entity::find_where(db, &format!(r#""asin" IN {}"#, crate::entity::placeholders(1, asins.len())), &asins)
-        .await
-        .unwrap_or_default();
+    let (listenarr, queue, shelf) = tokio::join!(
+        listenarr_books(app, false),
+        queue(app),
+        audiobookshelf(app, false)
+    );
+    let stored: Vec<Book> = crate::entity::find_where(
+        db,
+        &format!(
+            r#""asin" IN {}"#,
+            crate::entity::placeholders(1, asins.len())
+        ),
+        &asins,
+    )
+    .await
+    .unwrap_or_default();
     books
         .into_iter()
         .map(|mut book| {
             let asin = book["asin"].as_str().unwrap_or("").to_string();
             let known = stored.iter().find(|s| s.asin == asin);
             let in_listenarr = listenarr.as_ref().and_then(|l| l.get(&asin));
-            book["status"] = json!(known.map(|k| k.status).unwrap_or(MediaStatus::Unknown as i64));
+            book["status"] = json!(
+                known
+                    .map(|k| k.status)
+                    .unwrap_or(MediaStatus::Unknown as i64)
+            );
             if in_listenarr.is_some_and(has_files) {
                 book["status"] = json!(MediaStatus::Available as i64);
                 book["foundIn"] = json!("listenarr");
@@ -225,10 +285,15 @@ pub async fn add_availability(app: &AppRef, db: &Db, books: Vec<Value>) -> Vec<V
                 return book;
             }
             let status = book["status"].as_i64().unwrap_or(1);
-            let wanted = status == MediaStatus::Pending as i64 || status == MediaStatus::Processing as i64;
+            let wanted =
+                status == MediaStatus::Pending as i64 || status == MediaStatus::Processing as i64;
             if let Some(entry) = in_listenarr {
                 if let Some(download) = queue.iter().find(|q| q["audiobookId"] == entry["id"]) {
-                    let progress = download["progress"].as_f64().unwrap_or(0.0).clamp(0.0, 100.0).round() as i64;
+                    let progress = download["progress"]
+                        .as_f64()
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 100.0)
+                        .round() as i64;
                     book["download"] = json!({
                         "status": download["status"].as_str().unwrap_or("").to_lowercase(),
                         "progress": progress,
@@ -241,7 +306,10 @@ pub async fn add_availability(app: &AppRef, db: &Db, books: Vec<Value>) -> Vec<V
             }
             if !wanted
                 && book["status"].as_i64() != Some(MediaStatus::Available as i64)
-                && shelf.as_ref().and_then(|s| s.find_by_title(&super::matchable(&book))).is_some()
+                && shelf
+                    .as_ref()
+                    .and_then(|s| s.find_by_title(&super::matchable(&book)))
+                    .is_some()
             {
                 book["status"] = json!(MediaStatus::Available as i64);
                 book["foundIn"] = json!("audiobookshelf");
