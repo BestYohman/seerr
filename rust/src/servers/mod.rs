@@ -2,3 +2,4 @@
 
 pub mod jellyfin;
 pub mod plextv;
+pub mod servarr;
