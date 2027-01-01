@@ -14,13 +14,19 @@ use crate::auth::Viewer;
 use crate::state::AppRef;
 use crate::user::User;
 
+mod actions;
+pub mod badges;
+pub mod cards;
+mod companies;
+pub mod discover;
 pub mod layout;
 mod login;
 mod pwa;
 
 pub fn router() -> Router<AppRef> {
     let mut router = Router::new()
-        .route("/", get(home))
+        .route("/", get(discover::home))
+        .route("/actions/{name}", post(actions::action))
         .route("/login", get(login::page))
         .route("/login/local", post(login::local))
         .route("/login/jellyfin", post(login::jellyfin))
@@ -131,6 +137,44 @@ const NOT_YET: &[&str] = &[
     "/users/{userId}/watchlist",
 ];
 
+/// The whole app, for pages that ask the API as Seerr's own pages do
+pub static APP_ROUTER: std::sync::OnceLock<Router> = std::sync::OnceLock::new();
+
+/// Marks a request a page makes to the API from inside the program
+#[derive(Clone, Copy, Debug)]
+pub struct Internal;
+
+/// A message shown once on the next page, as Seerr's toasts
+#[derive(Clone, Debug)]
+pub struct Flash {
+    /// success, error, info or warning
+    pub appearance: String,
+    pub message: String,
+}
+
+const FLASH_COOKIE: &str = "seerr-flash";
+
+/// The cookie that carries a message to the next page
+pub fn flash_cookie(appearance: &str, message: &str) -> String {
+    use base64::Engine;
+    let value = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::json!({ "a": appearance, "m": message }).to_string());
+    format!("{FLASH_COOKIE}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60")
+}
+
+fn read_flash(headers: &HeaderMap) -> Option<Flash> {
+    use base64::Engine;
+    let raw = crate::auth::cookie(headers, FLASH_COOKIE)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(raw)
+        .ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    Some(Flash {
+        appearance: v["a"].as_str()?.to_string(),
+        message: v["m"].as_str()?.to_string(),
+    })
+}
+
 /// What every page needs: the app, who is looking, and where
 pub struct Ctx {
     pub app: AppRef,
@@ -140,6 +184,9 @@ pub struct Ctx {
     pub headers: HeaderMap,
     /// The CSRF token for forms, when that protection is on
     pub csrf: Option<String>,
+    /// A message from the last action, shown once
+    pub flash: Option<Flash>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
 }
 
 impl FromRequestParts<AppRef> for Ctx {
@@ -157,11 +204,114 @@ impl FromRequestParts<AppRef> for Ctx {
                 .extensions
                 .get::<crate::gate::CsrfToken>()
                 .map(|t| t.0.clone()),
+            flash: read_flash(&parts.headers),
+            peer: parts
+                .extensions
+                .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                .cloned(),
         })
     }
 }
 
 impl Ctx {
+    /// Asks the API, signed in as the person looking at the page
+    pub async fn api(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&serde_json::Value>,
+    ) -> (u16, serde_json::Value) {
+        use tower::ServiceExt;
+        let router = APP_ROUTER
+            .get()
+            .cloned()
+            .unwrap_or_else(|| crate::router(self.app.clone()));
+        let mut request = axum::http::Request::builder()
+            .method(method)
+            .uri(format!("/api/v1{path}"));
+        for name in [
+            axum::http::header::COOKIE.as_str(),
+            "x-api-key",
+            "x-api-user",
+            "accept-language",
+            "x-forwarded-for",
+            "x-forwarded-proto",
+            "x-forwarded-host",
+            "host",
+        ] {
+            if let Some(v) = self.headers.get(name) {
+                request = request.header(name, v);
+            }
+        }
+        let body = match body {
+            Some(b) => {
+                let text = b.to_string();
+                request = request
+                    .header("content-type", "application/json")
+                    .header("content-length", text.len());
+                axum::body::Body::from(text)
+            }
+            None => axum::body::Body::empty(),
+        };
+        let mut request = match request.body(body) {
+            Ok(r) => r,
+            Err(_) => return (500, serde_json::Value::Null),
+        };
+        request.extensions_mut().insert(Internal);
+        if let Some(peer) = self.peer {
+            request.extensions_mut().insert(peer);
+        }
+        let Ok(response) = router.oneshot(request).await;
+        let status = response.status().as_u16();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap_or_default();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+        )
+    }
+
+    /// GET from the API: the answer when it worked
+    pub async fn get(&self, path: &str) -> Option<serde_json::Value> {
+        match self.api("GET", path, None).await {
+            (200..=299, v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// A TMDB picture, through the image cache when that is on (CachedImage)
+    pub fn tmdb_image(&self, size: &str, path: &str) -> String {
+        let url = format!("https://image.tmdb.org/t/p/{size}{path}");
+        if self.app.settings.bool("/main/cacheImages") {
+            url.replacen("https://image.tmdb.org/", "/imageproxy/tmdb/", 1)
+        } else {
+            url
+        }
+    }
+
+    /// This page's address, to come back to after an action
+    pub fn here(&self) -> String {
+        if self.query.is_empty() {
+            self.path.clone()
+        } else {
+            format!("{}?{}", self.path, self.query)
+        }
+    }
+
+    /// The page, with its Set-Cookie to forget a message once it is shown
+    pub fn render(&self, markup: Markup) -> Response {
+        let mut response = html(markup);
+        if self.flash.is_some()
+            && let Ok(v) = HeaderValue::from_str(&format!(
+                "{FLASH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+            ))
+        {
+            response.headers_mut().append(SET_COOKIE, v);
+        }
+        response
+    }
+
     /// The hidden field every form sends, so CSRF protection lets it through
     pub fn csrf_field(&self) -> maud::Markup {
         maud::html! {
@@ -288,10 +438,6 @@ pub fn see_other(to: &str, cookies: &[String]) -> Response {
         }
     }
     response
-}
-
-async fn home(ctx: Ctx) -> Response {
-    not_yet(ctx).await
 }
 
 async fn not_yet(ctx: Ctx) -> Response {

@@ -1,0 +1,172 @@
+//! The studios and networks on the Discover page, as Seerr lists them.
+
+pub const STUDIOS: &[(&str, &str, &str)] = &[
+    (
+        "Disney",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/wdrCwmRnLFJhEoH8GSfymY85KHT.png",
+        "/discover/movies/studio/2",
+    ),
+    (
+        "20th Century Studios",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/h0rjX5vjW5r8yEnUBStFarjcLT4.png",
+        "/discover/movies/studio/127928",
+    ),
+    (
+        "Sony Pictures",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/GagSvqWlyPdkFHMfQ3pNq6ix9P.png",
+        "/discover/movies/studio/34",
+    ),
+    (
+        "Warner Bros. Pictures",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/ky0xOc5OrhzkZ1N6KyUxacfQsCk.png",
+        "/discover/movies/studio/174",
+    ),
+    (
+        "Universal",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/8lvHyhjr8oUKOOy2dKXoALWKdp0.png",
+        "/discover/movies/studio/33",
+    ),
+    (
+        "Paramount",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/fycMZt242LVjagMByZOLUGbCvv3.png",
+        "/discover/movies/studio/4",
+    ),
+    (
+        "Pixar",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/1TjvGVDMYsj6JBxOAkUHpPEwLf7.png",
+        "/discover/movies/studio/3",
+    ),
+    (
+        "Dreamworks",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/kP7t6RwGz2AvvTkvnI1uteEwHet.png",
+        "/discover/movies/studio/521",
+    ),
+    (
+        "Marvel Studios",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/hUzeosd33nzE5MCNsZxCGEKTXaQ.png",
+        "/discover/movies/studio/420",
+    ),
+    (
+        "DC",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/2Tc1P3Ac8M479naPp1kYT3izLS5.png",
+        "/discover/movies/studio/9993",
+    ),
+    (
+        "A24",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/1ZXsGaFPgrgS6ZZGS37AqD5uU12.png",
+        "/discover/movies/studio/41077",
+    ),
+];
+
+pub const NETWORKS: &[(&str, &str, &str)] = &[
+    (
+        "Netflix",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/wwemzKWzjKYJFfCeiB57q3r4Bcm.png",
+        "/discover/tv/network/213",
+    ),
+    (
+        "Disney+",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/gJ8VX6JSu3ciXHuC2dDGAo2lvwM.png",
+        "/discover/tv/network/2739",
+    ),
+    (
+        "Prime Video",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/ifhbNuuVnlwYy5oXA5VIb2YR8AZ.png",
+        "/discover/tv/network/1024",
+    ),
+    (
+        "Apple TV+",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/4KAy34EHvRM25Ih8wb82AuGU7zJ.png",
+        "/discover/tv/network/2552",
+    ),
+    (
+        "Hulu",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/pqUTCleNUiTLAVlelGxUgWn1ELh.png",
+        "/discover/tv/network/453",
+    ),
+    (
+        "HBO",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+        "/discover/tv/network/49",
+    ),
+    (
+        "Discovery+",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/1D1bS3Dyw4ScYnFWTlBOvJXC3nb.png",
+        "/discover/tv/network/4353",
+    ),
+    (
+        "ABC",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/ndAvF4JLsliGreX87jAc9GdjmJY.png",
+        "/discover/tv/network/2",
+    ),
+    (
+        "FOX",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/1DSpHrWyOORkL9N2QHX7Adt31mQ.png",
+        "/discover/tv/network/19",
+    ),
+    (
+        "Cinemax",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/6mSHSquNpfLgDdv6VnOOvC5Uz2h.png",
+        "/discover/tv/network/359",
+    ),
+    (
+        "AMC",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/pmvRmATOCaDykE6JrVoeYxlFHw3.png",
+        "/discover/tv/network/174",
+    ),
+    (
+        "Showtime",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/Allse9kbjiP6ExaQrnSpIhkurEi.png",
+        "/discover/tv/network/67",
+    ),
+    (
+        "Starz",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/8GJjw3HHsAJYwIWKIPBPfqMxlEa.png",
+        "/discover/tv/network/318",
+    ),
+    (
+        "The CW",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/ge9hzeaU7nMtQ4PjkFlc68dGAJ9.png",
+        "/discover/tv/network/71",
+    ),
+    (
+        "NBC",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/o3OedEP0f9mfZr33jz2BfXOUK5.png",
+        "/discover/tv/network/6",
+    ),
+    (
+        "CBS",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/nm8d7P7MJNiBLdgIzUK0gkuEA4r.png",
+        "/discover/tv/network/16",
+    ),
+    (
+        "Paramount+",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/fi83B1oztoS47xxcemFdPMhIzK.png",
+        "/discover/tv/network/4330",
+    ),
+    (
+        "BBC One",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/mVn7xESaTNmjBUyUtGNvDQd3CT1.png",
+        "/discover/tv/network/4",
+    ),
+    (
+        "Cartoon Network",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/c5OC6oVCg6QP4eqzW6XIq17CQjI.png",
+        "/discover/tv/network/56",
+    ),
+    (
+        "Adult Swim",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/9AKyspxVzywuaMuZ1Bvilu8sXly.png",
+        "/discover/tv/network/80",
+    ),
+    (
+        "Nickelodeon",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/ikZXxg6GnwpzqiZbRPhJGaZapqB.png",
+        "/discover/tv/network/13",
+    ),
+    (
+        "Peacock",
+        "https://image.tmdb.org/t/p/w780_filter(duotone,ffffff,bababa)/gIAcGTjKKr0KOHL5s4O36roJ8p7.png",
+        "/discover/tv/network/3353",
+    ),
+];

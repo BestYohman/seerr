@@ -405,10 +405,52 @@ pub fn page(ctx: &Ctx, title: &str, content: Markup) -> Markup {
                             div class="max-w-8xl mx-auto px-4" { (content) }
                         }
                     }
+                    (toasts(ctx))
                 }
             }
         },
     )
+}
+
+/// Seerr's toasts: the message from the last action, and the place where
+/// seerr.js puts new ones. Screen readers hear them as they appear.
+pub fn toasts(ctx: &Ctx) -> Markup {
+    let lang = ctx.lang();
+    html! {
+        div id="toasts" class="toast-container pointer-events-none fixed inset-x-0 top-16 z-[1000] flex flex-col items-end" aria-live="polite" role="status" {
+            @if let Some(f) = &ctx.flash { (toast(lang, &f.appearance, maud::PreEscaped(f.message.clone()))) }
+        }
+        template id="toast-template" { (toast(lang, "success", html! {})) }
+    }
+}
+
+pub fn toast(lang: &str, appearance: &str, message: Markup) -> Markup {
+    let icon = match appearance {
+        "error" => icons::line(outline::EXCLAMATION_CIRCLE, "h-6 w-6 text-red-500"),
+        "info" => icons::line(outline::INFORMATION_CIRCLE, "h-6 w-6 text-indigo-500"),
+        "warning" => icons::line(outline::EXCLAMATION_TRIANGLE, "h-6 w-6 text-orange-400"),
+        _ => icons::line(outline::CHECK_CIRCLE, "h-6 w-6 text-green-400"),
+    };
+    html! {
+        div class="toast pointer-events-none flex max-w-full items-end justify-center px-2 py-2 sm:items-start sm:justify-end" data-toast=(appearance) {
+            div class="pointer-events-auto w-full max-w-sm rounded-lg bg-gray-800 shadow-lg ring-1 ring-gray-500" {
+                div class="overflow-hidden rounded-lg ring-1 ring-black ring-opacity-5" {
+                    div class="p-4" {
+                        div class="flex items-start" {
+                            div class="flex-shrink-0" data-toast-icon { (icon) }
+                            div class="ml-3 w-0 flex-1 text-white" data-toast-text { (message) }
+                            div class="ml-4 flex flex-shrink-0" {
+                                button type="button" aria-label=(tt!(lang, "i18n.close")) data-toast-close
+                                    class="inline-flex text-gray-400 transition duration-150 ease-in-out focus:text-gray-500 focus:outline-none" {
+                                    (icons::solid(solid::X_MARK, "h-5 w-5"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// A page without the frame, such as signing in

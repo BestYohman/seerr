@@ -14,6 +14,7 @@ base64 = "0.22"
 brotli = "8"
 flate2 = "1"
 hickory-resolver = "0.25"
+tower = { version = "0.5", features = ["util"] }
 bcrypt = "0.17"
 futures = "0.3"
 hmac = "0.12"
@@ -54,7 +55,6 @@ uuid = { version = "1", features = ["v4"] }
 windows-service = "0.8"
 
 [dev-dependencies]
-tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 
 [profile.release]

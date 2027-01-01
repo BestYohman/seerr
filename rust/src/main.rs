@@ -145,6 +145,7 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
         .and_then(|p| p.parse().ok())
         .unwrap_or(5055);
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
+    let _ = pages::APP_ROUTER.set(router(app.clone()));
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     tracing::info!(label = "Server", "Server ready on port {port}");
     axum::serve(

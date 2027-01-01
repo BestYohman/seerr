@@ -245,7 +245,9 @@ pub async fn gate(State(app): State<AppRef>, request: Request, next: Next) -> Re
     };
 
     let mut cookies = Vec::new();
-    if crate::state::csrf_protection(&app) {
+    // A page asking the API from inside the program has passed the check already
+    let internal = parts.extensions.get::<crate::pages::Internal>().is_some();
+    if crate::state::csrf_protection(&app) && !internal {
         let query = js::parse_query(raw_query(&parts.uri));
         let outcome = csrf::check(&parts, parsed.as_ref(), &query, crate::state::production());
         cookies = outcome.cookies;
