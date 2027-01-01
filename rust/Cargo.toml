@@ -50,6 +50,7 @@ unic-langid = "0.9"
 unicode-normalization = "0.1"
 urlencoding = "2"
 uuid = { version = "1", features = ["v4"] }
+pulldown-cmark = { version = "0.13", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.8"

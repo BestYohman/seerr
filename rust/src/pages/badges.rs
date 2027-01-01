@@ -71,7 +71,8 @@ pub fn badge(kind: BadgeKind, href: Option<&str>, extra: &str, content: Markup) 
 /// style: "relative", "date", "datetime" or "time"
 pub fn time(value: &str, style: &str) -> Markup {
     html! {
-        time datetime=(value) data-fmt=(style) { (value.get(..10).unwrap_or(value)) }
+        // "contents", so the text runs on with the words around it in a flex row
+        time class="contents" datetime=(value) data-fmt=(style) { (value.get(..10).unwrap_or(value)) }
     }
 }
 

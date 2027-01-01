@@ -576,3 +576,72 @@ pub fn list_select(
         }
     }
 }
+
+/// One of the links of SettingsTabs
+pub struct Tab {
+    pub text: String,
+    pub route: String,
+    /// Whether this page belongs to the tab (Seerr's regex)
+    pub active: bool,
+    pub hidden: bool,
+    /// Who sees it in the list (the buttons show every tab, as Seerr's do)
+    pub allowed: bool,
+    pub content: Option<Markup>,
+}
+
+/// SettingsTabs: a list to pick from on small screens, links on larger ones
+pub fn settings_tabs(ctx: &Ctx, button: bool, label: Option<&str>, tabs: &[Tab]) -> Markup {
+    let lang = ctx.lang();
+    let name = label
+        .map(str::to_string)
+        .unwrap_or_else(|| tt!(lang, "components.Common.SettingsTabs.sections"));
+    let (link, active, inactive) = if button {
+        (
+            "px-3 py-2 text-sm font-medium transition duration-300 rounded-md whitespace-nowrap mx-2 my-1",
+            "bg-indigo-700 text-white",
+            "bg-gray-800 text-white hover:bg-gray-700 focus:bg-gray-700",
+        )
+    } else {
+        (
+            "px-1 py-4 ml-8 text-sm font-medium leading-5 transition duration-300 border-b-2 border-transparent whitespace-nowrap first:ml-0",
+            "text-indigo-400 border-indigo-500",
+            "text-gray-400 border-transparent hover:text-gray-300 hover:border-gray-400 focus:text-gray-300 focus:border-gray-400",
+        )
+    };
+    let id = format!("tabs-{}", name.len());
+    let tab_link = |t: &Tab| {
+        html! {
+            @if !t.hidden {
+                a href=(t.route) class={ (link) " " (if t.active { active } else { inactive }) } aria-current=[t.active.then_some("page")] {
+                    @if let Some(c) = &t.content { (c) } @else { (t.text) }
+                }
+            }
+        }
+    };
+    html! {
+        div class="sm:hidden" {
+            form method="get" action="/go" class="flex gap-2" {
+                label for=(id) class="sr-only" { (name) }
+                select id=(id) name="to" data-navigate {
+                    @for t in tabs.iter().filter(|t| !t.hidden && t.allowed) {
+                        option value=(t.route) selected[t.active] { (t.text) }
+                    }
+                }
+                noscript { button type="submit" class=(button_class(Look::Default, Size::Md, "")) { (t!(lang, "rust.go")) } }
+            }
+        }
+        @if button {
+            div class="hidden sm:block" {
+                nav class="-mx-2 -my-1 flex flex-wrap" aria-label=(name) {
+                    @for t in tabs { (tab_link(t)) }
+                }
+            }
+        } @else {
+            div class="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block" {
+                nav class="flex" aria-label=(name) data-testid="settings-nav-desktop" {
+                    @for t in tabs.iter().filter(|t| t.allowed) { (tab_link(t)) }
+                }
+            }
+        }
+    }
+}

@@ -12,5 +12,6 @@
   "rust.season.back": "Back to the series",
   "rust.dialog.update": "Update Choices",
   "rust.dialog.allSeasons": "All seasons",
-  "rust.dialog.allMovies": "All movies"
+  "rust.dialog.allMovies": "All movies",
+  "rust.go": "Go"
 }

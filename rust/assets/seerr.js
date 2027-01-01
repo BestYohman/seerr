@@ -307,6 +307,36 @@
     });
   }
 
+  // The comment box of an issue: the close and reopen buttons say whether a
+  // comment goes with them, and Comment waits for some text
+  function wireCommentForms(root) {
+    root.querySelectorAll('form[data-comment-form]').forEach(function (form) {
+      var box = form.querySelector('textarea');
+      var update = function () {
+        var has = box.value.trim() !== '';
+        form.querySelectorAll('[data-with-text]').forEach(function (b) {
+          b.querySelector('[data-label]').textContent = b.getAttribute(
+            has ? 'data-with-text' : 'data-without-text'
+          );
+        });
+        form.querySelectorAll('[data-needs-text]').forEach(function (b) {
+          b.disabled = !has;
+        });
+      };
+      box.addEventListener('input', update);
+      update();
+    });
+  }
+
+  // Lists of sections go to the chosen one at once
+  function wireNavigate(root) {
+    root.querySelectorAll('select[data-navigate]').forEach(function (s) {
+      s.addEventListener('change', function () {
+        location.href = s.value;
+      });
+    });
+  }
+
   // Search boxes on list pages look as you type, as Seerr's do
   function wireLiveSearch(root) {
     root
@@ -753,6 +783,8 @@
     wireClamp(root);
     wireDialogs(root);
     wireLiveSearch(root);
+    wireNavigate(root);
+    wireCommentForms(root);
     wireFaders(root);
     wireRefresh(root);
     wireDetails(root);

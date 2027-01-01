@@ -158,6 +158,55 @@ pub async fn action(
                 ),
             }
         }
+        "issue-comment" => {
+            let message = field("message");
+            let status = field("status");
+            let mut result = ("", String::new());
+            if status == "open" || status == "resolved" {
+                result = match ctx
+                    .api("POST", &format!("/issue/{id}/{status}"), None)
+                    .await
+                    .0
+                {
+                    200..=299 => (
+                        "success",
+                        plain("components.IssueDetails.toaststatusupdated"),
+                    ),
+                    _ => (
+                        "error",
+                        plain("components.IssueDetails.toaststatusupdatefailed"),
+                    ),
+                };
+            }
+            if !message.trim().is_empty() {
+                ctx.api(
+                    "POST",
+                    &format!("/issue/{id}/comment"),
+                    Some(&json!({ "message": message })),
+                )
+                .await;
+            }
+            result
+        }
+        "comment-edit" => {
+            let body = json!({ "message": field("message") });
+            let ok = (200..300).contains(
+                &ctx.api("PUT", &format!("/issueComment/{id}"), Some(&body))
+                    .await
+                    .0,
+            );
+            match (field("description") == "1", ok) {
+                (true, true) => (
+                    "success",
+                    plain("components.IssueDetails.toasteditdescriptionsuccess"),
+                ),
+                (true, false) => (
+                    "error",
+                    plain("components.IssueDetails.toasteditdescriptionfailed"),
+                ),
+                _ => ("", String::new()),
+            }
+        }
         "request-retry" => match ctx
             .api("POST", &format!("/request/{id}/retry"), None)
             .await

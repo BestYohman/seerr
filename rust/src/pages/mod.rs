@@ -21,12 +21,14 @@ pub mod browse;
 pub mod cards;
 mod companies;
 pub mod discover;
+mod issues;
 pub mod layout;
 mod login;
 mod manage;
 mod person;
 mod pwa;
 mod request_dialog;
+mod requests;
 mod titles;
 pub mod widgets;
 
@@ -61,6 +63,19 @@ pub fn router() -> Router<AppRef> {
         .route("/tv/{id}/season/{number}", get(titles::season))
         .route("/person/{id}", get(person::person))
         .route("/blocklist", get(blocklist::page))
+        .route("/requests", get(requests::all))
+        .route("/issues", get(issues::list))
+        .route("/issues/{id}", get(issues::details))
+        .route(
+            "/issues/{id}/delete",
+            get(issues::delete_issue).post(issues::delete_issue_post),
+        )
+        .route(
+            "/issues/{id}/comment/{comment}/delete",
+            get(issues::delete_comment).post(issues::delete_comment_post),
+        )
+        .route("/users/{id}/requests", get(requests::of_user))
+        .route("/go", get(go))
         .route("/movie/{id}/blocklist", get(manage::movie_blocklist))
         .route("/tv/{id}/blocklist", get(manage::tv_blocklist))
         .route(
@@ -123,8 +138,6 @@ pub fn router() -> Router<AppRef> {
 const NOT_YET: &[&str] = &[
     "/book/{asin}",
     "/books",
-    "/issues",
-    "/issues/{issueId}",
     "/profile",
     "/profile/settings",
     "/profile/settings/linked-accounts",
@@ -137,7 +150,6 @@ const NOT_YET: &[&str] = &[
     "/profile/settings/notifications/webpush",
     "/profile/settings/password",
     "/profile/settings/permissions",
-    "/requests",
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
@@ -165,7 +177,6 @@ const NOT_YET: &[&str] = &[
     "/settings/users",
     "/users",
     "/users/{userId}",
-    "/users/{userId}/requests",
     "/users/{userId}/settings",
     "/users/{userId}/settings/linked-accounts",
     "/users/{userId}/settings/main",
@@ -178,6 +189,12 @@ const NOT_YET: &[&str] = &[
     "/users/{userId}/settings/password",
     "/users/{userId}/settings/permissions",
 ];
+
+/// Where the lists of sections send their choice when there is no script
+async fn go(ctx: Ctx) -> Response {
+    let to = safe_next(ctx.query_param("to").as_deref());
+    see_other(&to, &[])
+}
 
 /// The whole app, for pages that ask the API as Seerr's own pages do
 pub static APP_ROUTER: std::sync::OnceLock<Router> = std::sync::OnceLock::new();
