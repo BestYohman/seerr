@@ -21,15 +21,19 @@ pub mod browse;
 pub mod cards;
 mod companies;
 pub mod discover;
+pub mod forms;
 mod issues;
 pub mod layout;
 mod login;
 mod manage;
 mod person;
+mod profile;
 mod pwa;
 mod request_dialog;
 mod requests;
+mod settings_pages;
 mod titles;
+mod users;
 pub mod widgets;
 
 pub fn router() -> Router<AppRef> {
@@ -64,6 +68,86 @@ pub fn router() -> Router<AppRef> {
         .route("/person/{id}", get(person::person))
         .route("/blocklist", get(blocklist::page))
         .route("/requests", get(requests::all))
+        .route("/users", get(users::list))
+        .route("/profile", get(profile::my_profile))
+        .route("/users/{id}", get(profile::user_profile))
+        .route(
+            "/profile/settings",
+            get(profile::my_general).post(profile::my_general_post),
+        )
+        .route(
+            "/profile/settings/main",
+            get(profile::my_general).post(profile::my_general_post),
+        )
+        .route(
+            "/users/{id}/settings",
+            get(profile::user_general).post(profile::user_general_post),
+        )
+        .route(
+            "/users/{id}/settings/main",
+            get(profile::user_general).post(profile::user_general_post),
+        )
+        .route(
+            "/profile/settings/password",
+            get(profile::my_password).post(profile::my_password_post),
+        )
+        .route(
+            "/users/{id}/settings/password",
+            get(profile::user_password).post(profile::user_password_post),
+        )
+        .route(
+            "/profile/settings/permissions",
+            get(profile::my_permissions).post(profile::my_permissions_post),
+        )
+        .route(
+            "/users/{id}/settings/permissions",
+            get(profile::user_permissions).post(profile::user_permissions_post),
+        )
+        .route("/profile/settings/linked-accounts", get(profile::my_linked))
+        .route(
+            "/users/{id}/settings/linked-accounts",
+            get(profile::user_linked),
+        )
+        .route(
+            "/profile/settings/linked-accounts/jellyfin",
+            get(profile::my_link_jellyfin).post(profile::my_link_jellyfin_post),
+        )
+        .route(
+            "/profile/settings/linked-accounts/quickconnect",
+            get(profile::my_quick_connect).post(profile::my_quick_connect_post),
+        )
+        .route(
+            "/profile/settings/linked-accounts/plex",
+            get(profile::my_link_plex),
+        )
+        .route(
+            "/profile/settings/linked-accounts/plex/done",
+            get(profile::my_link_plex_done),
+        )
+        .route(
+            "/profile/settings/notifications/{agent}",
+            get(profile::my_notifications).post(profile::my_notifications_post),
+        )
+        .route(
+            "/users/{id}/settings/notifications/{agent}",
+            get(profile::user_notifications).post(profile::user_notifications_post),
+        )
+        .route(
+            "/users/create",
+            get(users::create_get).post(users::create_post),
+        )
+        .route(
+            "/users/import",
+            get(users::import_get).post(users::import_post),
+        )
+        .route(
+            "/users/bulk-edit",
+            get(users::bulk_get).post(users::bulk_post),
+        )
+        .route(
+            "/users/{id}/delete",
+            get(users::delete_get).post(users::delete_post),
+        )
         .route("/issues", get(issues::list))
         .route("/issues/{id}", get(issues::details))
         .route(
@@ -138,18 +222,6 @@ pub fn router() -> Router<AppRef> {
 const NOT_YET: &[&str] = &[
     "/book/{asin}",
     "/books",
-    "/profile",
-    "/profile/settings",
-    "/profile/settings/linked-accounts",
-    "/profile/settings/main",
-    "/profile/settings/notifications/discord",
-    "/profile/settings/notifications/email",
-    "/profile/settings/notifications/pushbullet",
-    "/profile/settings/notifications/pushover",
-    "/profile/settings/notifications/telegram",
-    "/profile/settings/notifications/webpush",
-    "/profile/settings/password",
-    "/profile/settings/permissions",
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
@@ -175,19 +247,6 @@ const NOT_YET: &[&str] = &[
     "/settings/plex",
     "/settings/services",
     "/settings/users",
-    "/users",
-    "/users/{userId}",
-    "/users/{userId}/settings",
-    "/users/{userId}/settings/linked-accounts",
-    "/users/{userId}/settings/main",
-    "/users/{userId}/settings/notifications/discord",
-    "/users/{userId}/settings/notifications/email",
-    "/users/{userId}/settings/notifications/pushbullet",
-    "/users/{userId}/settings/notifications/pushover",
-    "/users/{userId}/settings/notifications/telegram",
-    "/users/{userId}/settings/notifications/webpush",
-    "/users/{userId}/settings/password",
-    "/users/{userId}/settings/permissions",
 ];
 
 /// Where the lists of sections send their choice when there is no script
@@ -209,6 +268,8 @@ pub struct Flash {
     /// success, error, info or warning
     pub appearance: String,
     pub message: String,
+    /// More toasts shown with it, as Seerr shows two after an import
+    pub more: Vec<(String, String)>,
 }
 
 const FLASH_COOKIE: &str = "seerr-flash";
@@ -218,6 +279,21 @@ pub fn flash_cookie(appearance: &str, message: &str) -> String {
     use base64::Engine;
     let value = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::json!({ "a": appearance, "m": message }).to_string());
+    format!("{FLASH_COOKIE}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60")
+}
+
+/// Several toasts at once
+pub fn flash_cookies(list: &[(&str, &str)]) -> String {
+    use base64::Engine;
+    let Some((a, m)) = list.first() else {
+        return String::new();
+    };
+    let more: Vec<serde_json::Value> = list[1..]
+        .iter()
+        .map(|(a, m)| serde_json::json!([a, m]))
+        .collect();
+    let value = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::json!({ "a": a, "m": m, "more": more }).to_string());
     format!("{FLASH_COOKIE}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60")
 }
 
@@ -231,6 +307,12 @@ fn read_flash(headers: &HeaderMap) -> Option<Flash> {
     Some(Flash {
         appearance: v["a"].as_str()?.to_string(),
         message: v["m"].as_str()?.to_string(),
+        more: v["more"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| Some((p[0].as_str()?.to_string(), p[1].as_str()?.to_string())))
+            .collect(),
     })
 }
 

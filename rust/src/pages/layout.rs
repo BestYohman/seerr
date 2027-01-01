@@ -420,7 +420,10 @@ pub fn toasts(ctx: &Ctx) -> Markup {
     let lang = ctx.lang();
     html! {
         div id="toasts" class="toast-container pointer-events-none fixed inset-x-0 top-16 z-[1000] flex flex-col items-end" aria-live="polite" role="status" {
-            @if let Some(f) = &ctx.flash { (toast(lang, &f.appearance, maud::PreEscaped(f.message.clone()))) }
+            @if let Some(f) = &ctx.flash {
+                (toast(lang, &f.appearance, maud::PreEscaped(f.message.clone())))
+                @for (a, m) in &f.more { (toast(lang, a, maud::PreEscaped(m.clone()))) }
+            }
         }
         template id="toast-template" { (toast(lang, "success", html! {})) }
     }

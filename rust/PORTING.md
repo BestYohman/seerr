@@ -246,55 +246,55 @@ Also outside /api/v1:
 
 ## Pages (93)
 
-- [ ] `/`
-- [ ] `/blocklist`
+- [x] `/`
+- [x] `/blocklist`
 - [ ] `/book/{asin}`
 - [ ] `/books`
-- [ ] `/collection/{collectionId}`
-- [ ] `/discover/movies`
-- [ ] `/discover/movies/genre/{genreId}`
-- [ ] `/discover/movies/genres`
-- [ ] `/discover/movies/keyword`
-- [ ] `/discover/movies/language/{language}`
-- [ ] `/discover/movies/studio/{studioId}`
-- [ ] `/discover/movies/upcoming`
-- [ ] `/discover/trending`
-- [ ] `/discover/tv`
-- [ ] `/discover/tv/genre/{genreId}`
-- [ ] `/discover/tv/genres`
-- [ ] `/discover/tv/keyword`
-- [ ] `/discover/tv/language/{language}`
-- [ ] `/discover/tv/network/{networkId}`
-- [ ] `/discover/tv/upcoming`
-- [ ] `/discover/watchlist`
-- [ ] `/issues`
-- [ ] `/issues/{issueId}`
+- [x] `/collection/{collectionId}`
+- [x] `/discover/movies`
+- [x] `/discover/movies/genre/{genreId}`
+- [x] `/discover/movies/genres`
+- [x] `/discover/movies/keyword`
+- [x] `/discover/movies/language/{language}`
+- [x] `/discover/movies/studio/{studioId}`
+- [x] `/discover/movies/upcoming`
+- [x] `/discover/trending`
+- [x] `/discover/tv`
+- [x] `/discover/tv/genre/{genreId}`
+- [x] `/discover/tv/genres`
+- [x] `/discover/tv/keyword`
+- [x] `/discover/tv/language/{language}`
+- [x] `/discover/tv/network/{networkId}`
+- [x] `/discover/tv/upcoming`
+- [x] `/discover/watchlist`
+- [x] `/issues`
+- [x] `/issues/{issueId}`
 - [x] `/login`
 - [x] `/login/plex/loading`
-- [ ] `/movie/{movieId}`
-- [ ] `/movie/{movieId}/cast`
-- [ ] `/movie/{movieId}/crew`
-- [ ] `/movie/{movieId}/recommendations`
-- [ ] `/movie/{movieId}/similar`
-- [ ] `/person/{personId}`
-- [ ] `/profile`
-- [ ] `/profile/settings`
-- [ ] `/profile/settings/linked-accounts`
-- [ ] `/profile/settings/main`
-- [ ] `/profile/settings/notifications/discord`
-- [ ] `/profile/settings/notifications/email`
-- [ ] `/profile/settings/notifications/pushbullet`
-- [ ] `/profile/settings/notifications/pushover`
-- [ ] `/profile/settings/notifications/telegram`
-- [ ] `/profile/settings/notifications/webpush`
-- [ ] `/profile/settings/password`
-- [ ] `/profile/settings/permissions`
-- [ ] `/profile/watchlist`
-- [ ] `/requests`
+- [x] `/movie/{movieId}`
+- [x] `/movie/{movieId}/cast`
+- [x] `/movie/{movieId}/crew`
+- [x] `/movie/{movieId}/recommendations`
+- [x] `/movie/{movieId}/similar`
+- [x] `/person/{personId}`
+- [x] `/profile`
+- [x] `/profile/settings`
+- [x] `/profile/settings/linked-accounts`
+- [x] `/profile/settings/main`
+- [x] `/profile/settings/notifications/discord`
+- [x] `/profile/settings/notifications/email`
+- [x] `/profile/settings/notifications/pushbullet`
+- [x] `/profile/settings/notifications/pushover`
+- [x] `/profile/settings/notifications/telegram`
+- [x] `/profile/settings/notifications/webpush`
+- [x] `/profile/settings/password`
+- [x] `/profile/settings/permissions`
+- [x] `/profile/watchlist`
+- [x] `/requests`
 - [ ] `/requests/books`
 - [ ] `/resetpassword`
 - [ ] `/resetpassword/{guid}`
-- [ ] `/search`
+- [x] `/search`
 - [ ] `/settings`
 - [ ] `/settings/about`
 - [ ] `/settings/books`
@@ -317,27 +317,27 @@ Also outside /api/v1:
 - [ ] `/settings/plex`
 - [ ] `/settings/services`
 - [ ] `/settings/users`
-- [ ] `/setup`
-- [ ] `/tv/{tvId}`
-- [ ] `/tv/{tvId}/cast`
-- [ ] `/tv/{tvId}/crew`
-- [ ] `/tv/{tvId}/recommendations`
-- [ ] `/tv/{tvId}/similar`
-- [ ] `/users`
-- [ ] `/users/{userId}`
-- [ ] `/users/{userId}/requests`
-- [ ] `/users/{userId}/settings`
-- [ ] `/users/{userId}/settings/linked-accounts`
-- [ ] `/users/{userId}/settings/main`
-- [ ] `/users/{userId}/settings/notifications/discord`
-- [ ] `/users/{userId}/settings/notifications/email`
-- [ ] `/users/{userId}/settings/notifications/pushbullet`
-- [ ] `/users/{userId}/settings/notifications/pushover`
-- [ ] `/users/{userId}/settings/notifications/telegram`
-- [ ] `/users/{userId}/settings/notifications/webpush`
-- [ ] `/users/{userId}/settings/password`
-- [ ] `/users/{userId}/settings/permissions`
-- [ ] `/users/{userId}/watchlist`
+- [x] `/setup`
+- [x] `/tv/{tvId}`
+- [x] `/tv/{tvId}/cast`
+- [x] `/tv/{tvId}/crew`
+- [x] `/tv/{tvId}/recommendations`
+- [x] `/tv/{tvId}/similar`
+- [x] `/users`
+- [x] `/users/{userId}`
+- [x] `/users/{userId}/requests`
+- [x] `/users/{userId}/settings`
+- [x] `/users/{userId}/settings/linked-accounts`
+- [x] `/users/{userId}/settings/main`
+- [x] `/users/{userId}/settings/notifications/discord`
+- [x] `/users/{userId}/settings/notifications/email`
+- [x] `/users/{userId}/settings/notifications/pushbullet`
+- [x] `/users/{userId}/settings/notifications/pushover`
+- [x] `/users/{userId}/settings/notifications/telegram`
+- [x] `/users/{userId}/settings/notifications/webpush`
+- [x] `/users/{userId}/settings/password`
+- [x] `/users/{userId}/settings/permissions`
+- [x] `/users/{userId}/watchlist`
 
 ## Everything else
 

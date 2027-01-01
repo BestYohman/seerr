@@ -242,9 +242,9 @@ pub fn cached_tmdb(ctx: &Ctx, url: &str) -> String {
 
 /// The name of the media server the settings choose
 pub fn media_server_name(ctx: &Ctx) -> &'static str {
-    match ctx.app.settings.i64("/main/mediaServerType") {
-        1 => "Plex",
-        4 => "Emby",
+    match ctx.app.settings.media_server() {
+        crate::settings::MediaServerType::Plex => "Plex",
+        crate::settings::MediaServerType::Emby => "Emby",
         _ => "Jellyfin",
     }
 }

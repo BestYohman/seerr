@@ -645,6 +645,10 @@ fn advanced_markup(ctx: &Ctx, adv: &Option<Adv>) -> Markup {
 }
 
 /// ProgressCircle
+pub fn progress_circle_pub(progress: i64, class: &str) -> Markup {
+    progress_circle(progress, class)
+}
+
 fn progress_circle(progress: i64, class: &str) -> Markup {
     let mut color = "text-green-500";
     let mut empty = "text-gray-300";

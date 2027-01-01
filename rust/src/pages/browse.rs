@@ -1117,6 +1117,12 @@ pub async fn profile_watchlist(ctx: Ctx) -> Response {
 }
 
 pub async fn user_watchlist(ctx: Ctx, Path(id): Path<i64>) -> Response {
+    if let Err(r) = ctx.guard_any(&[
+        crate::permissions::Permission::ManageRequests,
+        crate::permissions::Permission::WatchlistView,
+    ]) {
+        return r;
+    }
     watchlist(ctx, Some(id), false).await
 }
 

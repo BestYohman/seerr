@@ -34,7 +34,8 @@
     };
     if (close) close.addEventListener('click', remove);
     // Errors stay until closed; the rest go after a while, as autoDismiss does
-    if (appearance !== 'error') setTimeout(remove, 8000);
+    if (appearance !== 'error' && appearance !== 'warning')
+      setTimeout(remove, 8000);
   }
 
   // Dates and times in the page's language
@@ -258,10 +259,14 @@
       if (!form || box.getAttribute('data-wired')) return;
       box.setAttribute('data-wired', '1');
       var all = form.querySelector(
-        'input[name=allSeasons], input[name=allParts]'
+        'input[name=allSeasons], input[name=allParts], input[name=allUsers]'
       );
       if (!all) return;
-      var rowName = all.name === 'allSeasons' ? 'season' : 'part';
+      var rowName = {
+        allSeasons: 'season',
+        allParts: 'part',
+        allUsers: 'user',
+      }[all.name];
       var rows = function () {
         return Array.prototype.filter.call(
           form.querySelectorAll('input[name=' + rowName + ']'),
@@ -325,6 +330,214 @@
       };
       box.addEventListener('input', update);
       update();
+    });
+  }
+
+  // The permission list: a change keeps the others in step, as Seerr's
+  // PermissionOption does, and the value is sent as it stands
+  function wirePermissions(root) {
+    root.querySelectorAll('[data-permissions]').forEach(function (box) {
+      var form = box.closest('form');
+      var prior = box.querySelector('input[name=priorPermissions]');
+      var value = Number(prior.value);
+      var live = document.createElement('input');
+      live.type = 'hidden';
+      live.name = 'livePermissions';
+      live.value = value;
+      box.appendChild(live);
+      var movie4k = box.hasAttribute('data-movie4k');
+      var series4k = box.hasAttribute('data-series4k');
+      var actingOwner = box.hasAttribute('data-acting-owner');
+      var editingOwner = box.hasAttribute('data-editing-owner');
+      var ADMIN = 2;
+      var has = function (bits, type) {
+        if (value & ADMIN) return true;
+        if (type === 'or') return (value & bits) !== 0;
+        return (value & bits) === bits;
+      };
+      var auto = [128, 256, 512, 32768, 65536, 131072];
+      var inputs = box.querySelectorAll('input[data-bit]');
+      var update = function () {
+        inputs.forEach(function (c) {
+          var bit = Number(c.getAttribute('data-bit'));
+          var parent = Number(c.getAttribute('data-parent'));
+          var top = c.hasAttribute('data-top');
+          var disabled = false;
+          var checked = has(bit, 'and');
+          if (
+            (top && editingOwner) ||
+            (bit !== ADMIN && value & ADMIN) ||
+            (auto.indexOf(bit) >= 0 && has(16, 'and')) ||
+            (parent && has(parent, 'and'))
+          ) {
+            disabled = true;
+            checked = true;
+          }
+          if (!(top && actingOwner) && bit === ADMIN) disabled = true;
+          var reqs = JSON.parse(c.getAttribute('data-requires') || '[]');
+          var unmet = !reqs.every(function (r) {
+            return has(r[0], r[1]);
+          });
+          var four =
+            ((bit === 1024 || bit === 32768) && (!movie4k || !series4k)) ||
+            ((bit === 2048 || bit === 65536) && !movie4k) ||
+            ((bit === 4096 || bit === 131072) && !series4k);
+          if (unmet || four) {
+            disabled = true;
+            checked = false;
+          }
+          c.disabled = disabled;
+          c.checked = checked;
+          c.closest('.relative').classList.toggle('opacity-50', disabled);
+        });
+        live.value = value;
+      };
+      inputs.forEach(function (c) {
+        c.addEventListener('change', function () {
+          var bit = Number(c.getAttribute('data-bit'));
+          value = (value & bit) === bit ? value - bit : value + bit;
+          update();
+        });
+      });
+      if (form) update();
+    });
+  }
+
+  // "Select all" boxes for lists of rows, and buttons that wait for a choice
+  function wireSelections(root) {
+    root.querySelectorAll('[data-select-all]').forEach(function (all) {
+      var group = all.getAttribute('data-select-all');
+      var rows = function () {
+        return document.querySelectorAll('[data-select="' + group + '"]');
+      };
+      var buttons = document.querySelectorAll(
+        '[data-needs-selection="' + group + '"]'
+      );
+      var update = function () {
+        var list = Array.prototype.slice.call(rows());
+        var on = list.filter(function (c) {
+          return c.checked;
+        }).length;
+        all.checked = list.length > 0 && on === list.length;
+        buttons.forEach(function (b) {
+          b.disabled = on === 0;
+        });
+      };
+      all.addEventListener('change', function () {
+        rows().forEach(function (c) {
+          c.checked = all.checked;
+        });
+        update();
+      });
+      rows().forEach(function (c) {
+        c.addEventListener('change', update);
+      });
+      update();
+    });
+    // A checkbox that turns another field off, such as "generate a password"
+    root.querySelectorAll('input[data-disables]').forEach(function (c) {
+      var target = document.getElementById(c.getAttribute('data-disables'));
+      if (!target) return;
+      var update = function () {
+        target.disabled = c.checked;
+        if (c.checked) target.value = '';
+        var row = target.closest('.form-row');
+        if (row) row.classList.toggle('opacity-50', c.checked);
+      };
+      c.addEventListener('change', update);
+      update();
+    });
+    // A checkbox that turns a group of fields on, such as a quota override
+    root.querySelectorAll('input[data-enables]').forEach(function (c) {
+      var box = document.querySelector(c.getAttribute('data-enables'));
+      if (!box) return;
+      var update = function () {
+        box.querySelectorAll('select, input').forEach(function (f) {
+          f.disabled = !c.checked;
+        });
+        box.classList.toggle('opacity-50', !c.checked);
+      };
+      c.addEventListener('change', update);
+      update();
+    });
+    // QuotaSelector: the words after the number only when there is a limit
+    root.querySelectorAll('[data-quota]').forEach(function (q) {
+      var limit = q.querySelector('select');
+      var units = q.querySelector('[data-quota-units]');
+      if (!limit || !units) return;
+      limit.addEventListener('change', function () {
+        units.classList.toggle('hidden', limit.value === '0');
+      });
+    });
+    // SensitiveInput: show or hide what was typed
+    root.querySelectorAll('button[data-reveal]').forEach(function (b) {
+      var field = document.getElementById(b.getAttribute('data-reveal'));
+      if (!field) return;
+      b.addEventListener('click', function () {
+        var hidden = field.type === 'password';
+        field.type = hidden ? 'text' : 'password';
+        b.setAttribute(
+          'aria-label',
+          b.getAttribute(hidden ? 'data-hide' : 'data-show')
+        );
+        b.querySelector('[data-eye-closed]').classList.toggle('hidden', hidden);
+        b.querySelector('[data-eye-open]').classList.toggle('hidden', !hidden);
+      });
+    });
+  }
+
+  // Lists of fields that grow, such as Discord user IDs
+  function wireRepeats(root) {
+    root.querySelectorAll('[data-repeat]').forEach(function (box) {
+      var rows = function () {
+        return box.querySelectorAll('[data-repeat-row]');
+      };
+      // The server adds a spare empty row for use without the script
+      var all = rows();
+      if (all.length > 1) {
+        var last = all[all.length - 1];
+        if (!last.querySelector('input').value)
+          last.parentNode.removeChild(last);
+      }
+      var update = function () {
+        var list = rows();
+        list.forEach(function (r) {
+          var b = r.querySelector('[data-repeat-remove]');
+          if (b) b.classList.toggle('hidden', list.length < 2);
+        });
+      };
+      box.addEventListener('click', function (e) {
+        var remove = e.target.closest('[data-repeat-remove]');
+        if (remove) {
+          remove.closest('[data-repeat-row]').remove();
+          update();
+          return;
+        }
+        if (e.target.closest('[data-repeat-add]')) {
+          var list = rows();
+          var copy = list[list.length - 1].cloneNode(true);
+          copy.querySelector('input').value = '';
+          list[list.length - 1].after(copy);
+          copy.querySelector('input').focus();
+          update();
+        }
+      });
+      update();
+    });
+    // A text box shown as dots, with a button to show what was typed
+    root.querySelectorAll('button[data-reveal-area]').forEach(function (b) {
+      var area = document.getElementById(b.getAttribute('data-reveal-area'));
+      if (!area) return;
+      b.addEventListener('click', function () {
+        var hidden = area.style.webkitTextSecurity !== 'none';
+        area.style.webkitTextSecurity = hidden ? 'none' : 'disc';
+        b.setAttribute(
+          'aria-label',
+          b.getAttribute(hidden ? 'data-hide' : 'data-show')
+        );
+        b.querySelector('[data-eye-closed]').classList.toggle('hidden', hidden);
+        b.querySelector('[data-eye-open]').classList.toggle('hidden', !hidden);
+      });
     });
   }
 
@@ -785,6 +998,9 @@
     wireLiveSearch(root);
     wireNavigate(root);
     wireCommentForms(root);
+    wirePermissions(root);
+    wireSelections(root);
+    wireRepeats(root);
     wireFaders(root);
     wireRefresh(root);
     wireDetails(root);

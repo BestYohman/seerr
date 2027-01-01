@@ -207,6 +207,31 @@ pub async fn action(
                 _ => ("", String::new()),
             }
         }
+        "unlink-account" => {
+            let account = field("account");
+            let account = if account == "plex" {
+                "plex"
+            } else {
+                "jellyfin"
+            };
+            match ctx
+                .api(
+                    "DELETE",
+                    &format!("/user/{id}/settings/linked-accounts/{account}"),
+                    None,
+                )
+                .await
+                .0
+            {
+                200..=299 => ("", String::new()),
+                _ => (
+                    "error",
+                    plain(
+                        "components.UserProfile.UserSettings.UserLinkedAccountsSettings.deleteFailed",
+                    ),
+                ),
+            }
+        }
         "request-retry" => match ctx
             .api("POST", &format!("/request/{id}/retry"), None)
             .await
