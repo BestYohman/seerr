@@ -48,7 +48,7 @@ impl RequestError {
 
 const ANIME_KEYWORD: i64 = 210024;
 
-fn lock_for(key: String) -> Arc<Mutex<()>> {
+pub fn lock_for(key: String) -> Arc<Mutex<()>> {
     static LOCKS: StdMutex<Option<HashMap<String, Arc<Mutex<()>>>>> = StdMutex::new(None);
     LOCKS
         .lock()
@@ -1636,7 +1636,7 @@ pub async fn request_json(app: &AppRef, request: &MediaRequest) -> Value {
     if let Some(media) = media {
         m.insert("media".into(), Value::Object(media_json(app, &media).await));
     }
-    let user_json = |u: Option<User>| u.map(|u| u.filtered()).unwrap_or(Value::Null);
+    let user_json = |u: Option<User>| u.map(|u| u.json()).unwrap_or(Value::Null);
     m.insert(
         "requestedBy".into(),
         user_json(

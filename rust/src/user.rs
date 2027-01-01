@@ -42,6 +42,8 @@ pub struct User {
     pub avatar_etag: Option<String>,
     pub avatar_version: Option<String>,
     pub settings: Option<UserSettings>,
+    /// How many requests the user has made (Seerr's @RelationCount)
+    pub request_count: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -92,6 +94,7 @@ fn from_row(r: &SqliteRow) -> User {
         avatar_etag: r.get("avatarETag"),
         avatar_version: r.get("avatarVersion"),
         settings: None,
+        request_count: 0,
     }
 }
 
@@ -194,6 +197,13 @@ impl User {
     }
 
     async fn with_settings(db: &Db, mut user: User) -> anyhow::Result<User> {
+        user.request_count = sqlx::query_scalar(
+            r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1"#,
+        )
+        .bind(user.id)
+        .fetch_one(db)
+        .await
+        .unwrap_or(0);
         user.settings = sqlx::query(r#"SELECT * FROM "user_settings" WHERE "userId" = $1"#)
             .bind(user.id)
             .fetch_optional(db)
@@ -275,6 +285,58 @@ impl User {
         Ok(())
     }
 
+    /// Saves the settings row, making it when the user has none yet
+    pub async fn save_settings(&mut self, db: &Db) -> anyhow::Result<()> {
+        let Some(s) = self.settings.as_mut() else {
+            return Ok(());
+        };
+        let values = (
+            &s.locale,
+            &s.discover_region,
+            &s.streaming_region,
+            &s.original_language,
+            &s.pgp_key,
+            &s.discord_ids,
+            &s.pushbullet_access_token,
+            &s.pushover_application_token,
+            &s.pushover_user_key,
+            &s.pushover_sound,
+            &s.telegram_chat_id,
+            &s.telegram_message_thread_id,
+        );
+        let sql = if s.id > 0 {
+            r#"UPDATE "user_settings" SET "locale" = $1, "discoverRegion" = $2, "streamingRegion" = $3, "originalLanguage" = $4, "pgpKey" = $5, "discordIds" = $6, "pushbulletAccessToken" = $7, "pushoverApplicationToken" = $8, "pushoverUserKey" = $9, "pushoverSound" = $10, "telegramChatId" = $11, "telegramMessageThreadId" = $12, "telegramSendSilently" = $13, "watchlistSyncMovies" = $14, "watchlistSyncTv" = $15, "notificationTypes" = $16, "userId" = $17 WHERE "id" = $18"#
+        } else {
+            r#"INSERT INTO "user_settings" ("locale", "discoverRegion", "streamingRegion", "originalLanguage", "pgpKey", "discordIds", "pushbulletAccessToken", "pushoverApplicationToken", "pushoverUserKey", "pushoverSound", "telegramChatId", "telegramMessageThreadId", "telegramSendSilently", "watchlistSyncMovies", "watchlistSyncTv", "notificationTypes", "userId") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"#
+        };
+        let mut q = sqlx::query(sql)
+            .bind(values.0)
+            .bind(values.1)
+            .bind(values.2)
+            .bind(values.3)
+            .bind(values.4)
+            .bind(values.5)
+            .bind(values.6)
+            .bind(values.7)
+            .bind(values.8)
+            .bind(values.9)
+            .bind(values.10)
+            .bind(values.11)
+            .bind(s.telegram_send_silently)
+            .bind(s.watchlist_sync_movies)
+            .bind(s.watchlist_sync_tv)
+            .bind(&s.notification_types)
+            .bind(self.id);
+        if s.id > 0 {
+            q = q.bind(s.id);
+        }
+        let result = q.execute(db).await?;
+        if s.id == 0 {
+            s.id = result.last_insert_rowid();
+        }
+        Ok(())
+    }
+
     pub fn display_name(&self) -> String {
         [&self.username, &self.plex_username, &self.jellyfin_username]
             .into_iter()
@@ -340,9 +402,27 @@ impl User {
         m.insert("tvQuotaDays".into(), opt(&self.tv_quota_days));
         m.insert("createdAt".into(), json!(db::iso(&self.created_at)));
         m.insert("updatedAt".into(), json!(db::iso(&self.updated_at)));
-        m.insert("requestCount".into(), json!(0));
+        m.insert("requestCount".into(), json!(self.request_count));
         m.insert("displayName".into(), json!(self.display_name()));
         m
+    }
+
+    /// Seerr's user.filter(showFiltered): with the email and settings for the
+    /// person themselves and for managers, without them for everyone else
+    pub fn filter_json(&self, show: bool) -> Value {
+        if !show {
+            return self.filtered();
+        }
+        let mut m = self.columns();
+        if let Some(s) = &self.settings {
+            m.insert("settings".into(), s.json(false));
+        }
+        Value::Object(m)
+    }
+
+    /// The user as Seerr's toJSON sends it (everything loaded but the settings)
+    pub fn json(&self) -> Value {
+        Value::Object(self.columns())
     }
 
     /// The user as Seerr's `filter()` sends it: without email, tokens and passwords
@@ -376,6 +456,75 @@ impl User {
             },
         );
         Value::Object(m)
+    }
+}
+
+impl UserSettings {
+    /// The settings row as Seerr sends it; `with_tokens` keeps the Pushbullet and Pushover keys
+    pub fn json(&self, with_tokens: bool) -> Value {
+        let mut m = Map::new();
+        m.insert("id".into(), json!(self.id));
+        m.insert("locale".into(), json!(self.locale));
+        m.insert("discoverRegion".into(), opt(&self.discover_region));
+        m.insert("streamingRegion".into(), opt(&self.streaming_region));
+        m.insert("originalLanguage".into(), opt(&self.original_language));
+        m.insert("pgpKey".into(), opt(&self.pgp_key));
+        let discord: Vec<String> = self
+            .discord_ids
+            .as_deref()
+            .and_then(|t| serde_json::from_str(t).ok())
+            .unwrap_or_default();
+        m.insert("discordIds".into(), json!(discord));
+        if with_tokens {
+            m.insert(
+                "pushbulletAccessToken".into(),
+                opt(&self.pushbullet_access_token),
+            );
+            m.insert(
+                "pushoverApplicationToken".into(),
+                opt(&self.pushover_application_token),
+            );
+            m.insert("pushoverUserKey".into(), opt(&self.pushover_user_key));
+        }
+        m.insert("pushoverSound".into(), opt(&self.pushover_sound));
+        m.insert("telegramChatId".into(), opt(&self.telegram_chat_id));
+        m.insert(
+            "telegramMessageThreadId".into(),
+            opt(&self.telegram_message_thread_id),
+        );
+        m.insert(
+            "telegramSendSilently".into(),
+            opt(&self.telegram_send_silently),
+        );
+        m.insert(
+            "watchlistSyncMovies".into(),
+            opt(&self.watchlist_sync_movies),
+        );
+        m.insert("watchlistSyncTv".into(), opt(&self.watchlist_sync_tv));
+        m.insert("notificationTypes".into(), self.notification_types_json());
+        Value::Object(m)
+    }
+
+    /// notificationTypes with Seerr's defaults filled in
+    pub fn notification_types_json(&self) -> Value {
+        const ALL: i64 = 8190;
+        let defaults = json!({ "email": ALL, "discord": 0, "pushbullet": 0, "pushover": 0, "slack": 0, "telegram": 0, "webhook": 0, "webpush": ALL });
+        match self
+            .notification_types
+            .as_deref()
+            .filter(|t| !t.is_empty())
+            .map(serde_json::from_str::<Value>)
+        {
+            Some(Ok(Value::Object(mut v))) => {
+                for key in ["email", "webpush"] {
+                    if v.get(key).is_none_or(Value::is_null) {
+                        v.insert(key.into(), json!(ALL));
+                    }
+                }
+                Value::Object(v)
+            }
+            _ => defaults,
+        }
     }
 }
 

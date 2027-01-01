@@ -2,13 +2,24 @@
 //! for Seerr keep working.
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use serde_json::Value;
 
 use crate::state::AppRef;
 
 pub mod auth;
+mod blocklist;
+mod books;
+pub mod common;
+mod discover;
+mod extras;
+mod issues;
+mod media;
+mod misc;
+pub mod requests;
 mod status;
+mod titles;
+pub mod users;
 
 pub use status::root;
 
@@ -35,6 +46,245 @@ pub fn router() -> Router<AppRef> {
         )
         .route("/auth/plex", post(auth::plex))
         .route("/auth/logout", post(auth::logout))
+        .route("/auth/reset-password", post(auth::reset_password))
+        .route(
+            "/auth/reset-password/{guid}",
+            post(auth::reset_password_confirm),
+        )
+        // Small lookups
+        .route("/settings/discover", get(misc::discover_sliders))
+        .route(
+            "/settings/notifications/pushover/sounds",
+            get(misc::pushover_sounds),
+        )
+        .route("/regions", get(misc::regions))
+        .route("/languages", get(misc::languages))
+        .route("/studio/{id}", get(misc::studio))
+        .route("/network/{id}", get(misc::network))
+        .route("/genres/movie", get(misc::movie_genres))
+        .route("/genres/tv", get(misc::tv_genres))
+        .route("/backdrops", get(misc::backdrops))
+        .route("/keyword/{id}", get(misc::keyword))
+        .route("/watchproviders/regions", get(misc::watch_provider_regions))
+        .route("/watchproviders/movies", get(misc::movie_watch_providers))
+        .route("/watchproviders/tv", get(misc::tv_watch_providers))
+        .route("/certifications/movie", get(misc::movie_certifications))
+        .route("/certifications/tv", get(misc::tv_certifications))
+        // Discover
+        .route("/discover/movies", get(discover::discover_movies))
+        .route(
+            "/discover/movies/language/{language}",
+            get(discover::movies_by_language),
+        )
+        .route(
+            "/discover/movies/genre/{id}",
+            get(discover::movies_by_genre),
+        )
+        .route(
+            "/discover/movies/studio/{id}",
+            get(discover::movies_by_studio),
+        )
+        .route("/discover/movies/upcoming", get(discover::upcoming_movies))
+        .route("/discover/tv", get(discover::discover_tv))
+        .route(
+            "/discover/tv/language/{language}",
+            get(discover::tv_by_language),
+        )
+        .route("/discover/tv/genre/{id}", get(discover::tv_by_genre))
+        .route("/discover/tv/network/{id}", get(discover::tv_by_network))
+        .route("/discover/tv/upcoming", get(discover::upcoming_tv))
+        .route("/discover/trending", get(discover::trending))
+        .route(
+            "/discover/keyword/{id}/movies",
+            get(discover::movies_by_keyword),
+        )
+        .route(
+            "/discover/genreslider/movie",
+            get(discover::genre_slider_movie),
+        )
+        .route("/discover/genreslider/tv", get(discover::genre_slider_tv))
+        .route("/discover/watchlist", get(discover::watchlist))
+        // Titles
+        .route("/movie/{id}", get(titles::movie))
+        .route(
+            "/movie/{id}/recommendations",
+            get(titles::movie_recommendations),
+        )
+        .route("/movie/{id}/similar", get(titles::movie_similar))
+        .route("/movie/{id}/ratings", get(titles::movie_ratings))
+        .route(
+            "/movie/{id}/ratingscombined",
+            get(titles::movie_ratings_combined),
+        )
+        .route("/tv/{id}", get(titles::tv))
+        .route("/tv/{id}/season/{season}", get(titles::tv_season))
+        .route("/tv/{id}/recommendations", get(titles::tv_recommendations))
+        .route("/tv/{id}/similar", get(titles::tv_similar))
+        .route("/tv/{id}/ratings", get(titles::tv_ratings))
+        .route("/person/{id}", get(titles::person))
+        .route("/person/{id}/combined_credits", get(titles::person_credits))
+        .route("/collection/{id}", get(titles::collection))
+        .route("/search", get(titles::search))
+        .route("/search/keyword", get(titles::search_keyword))
+        .route("/search/company", get(titles::search_company))
+        // Media
+        .route("/media", get(media::list))
+        .route("/media/{id}", delete(media::remove))
+        .route("/media/{id}/file", delete(media::remove_file))
+        .route("/media/{id}/watch_data", get(media::watch_data))
+        .route("/media/{id}/{status}", post(media::set_status))
+        // Requests
+        .route("/request", get(requests::list).post(requests::create))
+        .route("/request/count", get(requests::counts))
+        .route(
+            "/request/{id}",
+            get(requests::get_one)
+                .put(requests::update)
+                .delete(requests::remove),
+        )
+        .route("/request/{id}/retry", post(requests::retry))
+        .route("/request/{id}/{status}", post(requests::set_status))
+        // Issues
+        .route("/issue", get(issues::list).post(issues::create))
+        .route("/issue/count", get(issues::counts))
+        .route("/issue/{id}", get(issues::get_one).delete(issues::remove))
+        .route("/issue/{id}/comment", post(issues::comment))
+        .route("/issue/{id}/{status}", post(issues::set_status))
+        .route(
+            "/issueComment/{id}",
+            get(issues::get_comment)
+                .put(issues::edit_comment)
+                .delete(issues::remove_comment),
+        )
+        // Blocklist, and its old name with deprecation headers
+        .merge(blocklist_routes("/blocklist"))
+        .merge(blocklist_routes("/blacklist").layer(axum::middleware::map_response(deprecated)))
+        // Watchlist, override rules, services
+        .route("/watchlist", post(extras::add_to_watchlist))
+        .route("/watchlist/{id}", delete(extras::remove_from_watchlist))
+        .route(
+            "/overrideRule",
+            get(extras::list_rules).post(extras::create_rule),
+        )
+        .route(
+            "/overrideRule/advancedRequest",
+            post(extras::advanced_request),
+        )
+        .route(
+            "/overrideRule/{id}",
+            axum::routing::put(extras::update_rule).delete(extras::delete_rule),
+        )
+        .route("/service/radarr", get(extras::radarr_servers))
+        .route("/service/radarr/{id}", get(extras::radarr_server))
+        .route("/service/sonarr", get(extras::sonarr_servers))
+        .route("/service/sonarr/{id}", get(extras::sonarr_server))
+        .route("/service/sonarr/lookup/{id}", get(extras::sonarr_lookup))
+        // Audiobooks
+        .route("/book/search", get(books::search))
+        .route("/book/series/{asin}", get(books::series))
+        .route("/book/quota", get(books::quota))
+        .route("/book/request", get(books::list).post(books::create))
+        .route("/book/request/count", get(books::counts))
+        .route("/book/request/{id}", delete(books::remove))
+        .route("/book/request/{id}/approve", post(books::approve))
+        .route("/book/request/{id}/decline", post(books::decline))
+        .route("/book/{asin}", get(books::details))
+        // Users
+        .route(
+            "/user",
+            get(users::list)
+                .post(users::create)
+                .put(users::bulk_permissions),
+        )
+        .route("/user/registerPushSubscription", post(users::register_push))
+        .route("/user/import-from-plex", post(users::import_from_plex))
+        .route(
+            "/user/import-from-jellyfin",
+            post(users::import_from_jellyfin),
+        )
+        .route("/user/jellyfin/{id}", get(users::by_jellyfin_id))
+        .route(
+            "/user/{id}",
+            get(users::get_user)
+                .put(users::update_user)
+                .delete(users::delete_user),
+        )
+        .route(
+            "/user/{id}/pushSubscriptions",
+            get(users::push_subscriptions),
+        )
+        .route(
+            "/user/{id}/pushSubscription/{endpoint}",
+            get(users::push_subscription).delete(users::delete_push_subscription),
+        )
+        .route("/user/{id}/requests", get(users::user_requests))
+        .route("/user/{id}/quota", get(users::user_quota))
+        .route("/user/{id}/watch_data", get(users::user_watch_data))
+        .route("/user/{id}/watchlist", get(users::user_watchlist))
+        .route(
+            "/user/{id}/settings/main",
+            get(users::get_main).post(users::post_main),
+        )
+        .route(
+            "/user/{id}/settings/password",
+            get(users::get_password).post(users::post_password),
+        )
+        .route(
+            "/user/{id}/settings/linked-accounts/plex",
+            post(users::link_plex).delete(users::unlink_plex),
+        )
+        .route(
+            "/user/{id}/settings/linked-accounts/jellyfin",
+            post(users::link_jellyfin).delete(users::unlink_jellyfin),
+        )
+        .route(
+            "/user/{id}/settings/linked-accounts/jellyfin/quickconnect",
+            post(users::link_quick_connect),
+        )
+        .route(
+            "/user/{id}/settings/notifications",
+            get(users::get_notifications).post(users::post_notifications),
+        )
+        .route(
+            "/user/{id}/settings/notifications/pushover/sounds",
+            get(users::user_pushover_sounds),
+        )
+        .route(
+            "/user/{id}/settings/permissions",
+            get(users::get_permissions).post(users::post_permissions),
+        )
+}
+
+fn blocklist_routes(base: &str) -> Router<AppRef> {
+    Router::new()
+        .route(base, get(blocklist::list).post(blocklist::add))
+        .route(
+            &format!("{base}/collection/{{id}}"),
+            post(blocklist::add_collection).delete(blocklist::remove_collection),
+        )
+        .route(
+            &format!("{base}/{{id}}"),
+            get(blocklist::get_one).delete(blocklist::remove),
+        )
+}
+
+/// Seerr's headers for the old /blacklist addresses
+async fn deprecated(mut response: axum::response::Response) -> axum::response::Response {
+    tracing::warn!(
+        label = "API Deprecation",
+        "Deprecated API endpoint accessed: /api/v1/blacklist → use /api/v1/blocklist instead"
+    );
+    let h = response.headers_mut();
+    h.insert("Deprecation", axum::http::HeaderValue::from_static("true"));
+    h.insert(
+        "Link",
+        axum::http::HeaderValue::from_static("</api/v1/blocklist>; rel=\"successor-version\""),
+    );
+    h.insert(
+        "Sunset",
+        axum::http::HeaderValue::from_static("Mon, 01 Jun 2026 00:00:00 GMT"),
+    );
+    response
 }
 
 /// A JSON body that may be missing or not JSON at all, as Express accepts it

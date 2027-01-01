@@ -193,3 +193,105 @@ pub async fn logout(State(app): State<AppRef>, viewer: Viewer) -> Response {
     }
     response
 }
+
+pub async fn reset_password(
+    State(app): State<AppRef>,
+    viewer: Viewer,
+    body: Body,
+) -> ApiResult<Json<Value>> {
+    let Some(email) = body.str("email").filter(|e| !e.is_empty()) else {
+        return Err(ApiError::message(500, "Email address required."));
+    };
+    match User::find_by_email(&app.db, &email).await? {
+        Some(mut user) => {
+            let guid = uuid::Uuid::new_v4().to_string();
+            user.reset_password_guid = Some(guid.clone());
+            user.recovery_link_expiration_date = Some(crate::db::format_time(
+                time::OffsetDateTime::now_utc() + time::Duration::days(1),
+            ));
+            let link = format!(
+                "{}/resetpassword/{guid}",
+                app.settings.str("/main/applicationUrl")
+            );
+            crate::notify::email::send_reset_password(&app, &user, &link).await;
+            user.save(&app.db).await?;
+            tracing::info!(
+                label = "API",
+                ip = viewer.ip,
+                email,
+                "Successfully sent password reset link"
+            );
+        }
+        None => tracing::error!(
+            label = "API",
+            ip = viewer.ip,
+            email,
+            "Something went wrong sending password reset link"
+        ),
+    }
+    Ok(Json(json!({ "status": "ok" })))
+}
+
+pub async fn reset_password_confirm(
+    State(app): State<AppRef>,
+    viewer: Viewer,
+    axum::extract::Path(guid): axum::extract::Path<String>,
+    body: Body,
+) -> ApiResult<Json<Value>> {
+    let password = body.str("password").unwrap_or_default();
+    if password.chars().count() < 8 {
+        tracing::warn!(
+            label = "API",
+            ip = viewer.ip,
+            guid,
+            "Failed password reset attempt using invalid new password"
+        );
+        return Err(ApiError::message(
+            500,
+            "Password must be at least 8 characters long.",
+        ));
+    }
+    let row = sqlx::query_scalar::<_, i64>(
+        r#"SELECT "id" FROM "user" WHERE "resetPasswordGuid" = $1 LIMIT 1"#,
+    )
+    .bind(&guid)
+    .fetch_optional(&app.db)
+    .await?;
+    let Some(mut user) = (match row {
+        Some(id) => User::find(&app.db, id).await?,
+        None => None,
+    }) else {
+        tracing::warn!(
+            label = "API",
+            ip = viewer.ip,
+            guid,
+            "Failed password reset attempt using invalid recovery link"
+        );
+        return Err(ApiError::message(500, "Invalid password reset link."));
+    };
+    if user
+        .recovery_link_expiration_date
+        .as_deref()
+        .is_none_or(|d| d <= crate::db::now().as_str())
+    {
+        tracing::warn!(
+            label = "API",
+            ip = viewer.ip,
+            guid,
+            email = user.email,
+            "Failed password reset attempt using expired recovery link"
+        );
+        return Err(ApiError::message(500, "Invalid password reset link."));
+    }
+    user.recovery_link_expiration_date = None;
+    user.set_password(&password)?;
+    user.save(&app.db).await?;
+    tracing::info!(
+        label = "API",
+        ip = viewer.ip,
+        guid,
+        email = user.email,
+        "Successfully reset password"
+    );
+    Ok(Json(json!({ "status": "ok" })))
+}

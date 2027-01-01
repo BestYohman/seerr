@@ -26,6 +26,8 @@ pub struct Viewer {
     pub locale: String,
     pub secure: bool,
     pub ip: String,
+    /// The address asked for, for Seerr's "cookie required" answer
+    pub path: String,
 }
 
 impl Viewer {
@@ -45,6 +47,21 @@ impl Viewer {
 
     pub fn signed_in(&self, path: &str) -> Result<&User, ApiError> {
         self.require(path, &[Permission::None], Check::And)
+    }
+
+    /// The signed-in user (Seerr's isAuthenticated())
+    pub fn user(&self) -> Result<&User, ApiError> {
+        self.require(&self.path, &[Permission::None], Check::And)
+    }
+
+    /// The signed-in user with this permission
+    pub fn needs(&self, permission: Permission) -> Result<&User, ApiError> {
+        self.require(&self.path, &[permission], Check::And)
+    }
+
+    /// The signed-in user with any of these permissions
+    pub fn needs_any(&self, list: &[Permission]) -> Result<&User, ApiError> {
+        self.require(&self.path, list, Check::Or)
     }
 }
 
@@ -100,6 +117,7 @@ pub async fn resolve(State(app): State<AppRef>, mut request: Request, next: Next
     let mut viewer = Viewer {
         secure,
         ip,
+        path: request.uri().path().to_string(),
         ..Default::default()
     };
     let mut renewed = None;

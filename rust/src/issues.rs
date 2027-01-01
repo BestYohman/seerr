@@ -221,7 +221,7 @@ pub async fn add_comment(app: &AppRef, comment: &mut IssueComment) -> anyhow::Re
 /// An issue as the API sends it, with who made it, its media and comments
 pub async fn issue_json(app: &AppRef, issue: &Issue, with_comments: bool) -> Value {
     let mut m = issue.json();
-    let user_json = |u: Option<User>| u.map(|u| u.filtered()).unwrap_or(Value::Null);
+    let user_json = |u: Option<User>| u.map(|u| u.json()).unwrap_or(Value::Null);
     m.insert(
         "createdBy".into(),
         user_json(user(app, issue.created_by_id).await),
