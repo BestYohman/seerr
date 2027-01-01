@@ -164,6 +164,21 @@ impl User {
         })
     }
 
+    /// Users matching `rest` (what follows `FROM "user"`: WHERE, ORDER BY, LIMIT), with their settings
+    pub async fn list(db: &Db, rest: &str, values: &[Value]) -> anyhow::Result<Vec<User>> {
+        let sql = format!(r#"SELECT "user".* FROM "user" {rest}"#);
+        let mut query = sqlx::query(&sql);
+        for v in values {
+            query = crate::entity::bind(query, v);
+        }
+        let rows = query.fetch_all(db).await?;
+        let mut users = Vec::with_capacity(rows.len());
+        for r in rows {
+            users.push(Self::with_settings(db, from_row(&r)).await?);
+        }
+        Ok(users)
+    }
+
     async fn find_where(db: &Db, condition: &str, value: Value) -> anyhow::Result<Option<User>> {
         let sql = format!(r#"SELECT * FROM "user" WHERE {condition} LIMIT 1"#);
         let query = sqlx::query(&sql);

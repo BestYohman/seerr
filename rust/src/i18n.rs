@@ -14,6 +14,11 @@ use unic_langid::LanguageIdentifier;
 struct Translations;
 
 /// Messages only this version has, in English; other languages fall back to them.
+/// The server's own messages (notifications), one file per language
+#[derive(RustEmbed)]
+#[folder = "../server/i18n/locale"]
+struct ServerTranslations;
+
 #[derive(RustEmbed)]
 #[folder = "i18n"]
 struct Extra;
@@ -363,6 +368,17 @@ impl Catalog {
         for (locale, _) in LOCALES {
             if let Some(file) = Translations::get(&format!("{}.json", file_name(locale))) {
                 messages.insert(locale.to_string(), load(&file.data));
+            }
+            let server_file = match *locale {
+                "zh-CN" => "zh-Hans".to_string(),
+                "zh-TW" => "zh-Hant".to_string(),
+                other => other.to_string(),
+            };
+            if let Some(file) = ServerTranslations::get(&format!("{server_file}.json")) {
+                messages
+                    .entry(locale.to_string())
+                    .or_default()
+                    .extend(load(&file.data));
             }
             let id: LanguageIdentifier = locale.parse().unwrap_or_default();
             let language: LanguageIdentifier = id.language.as_str().parse().unwrap_or_default();

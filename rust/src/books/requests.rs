@@ -126,6 +126,7 @@ fn send_notification(
                 tvdb_id: None,
                 status: book.status,
                 status4k: MediaStatus::Unknown as i64,
+                ..Default::default()
             }),
             request: Some(RequestInfo {
                 id: request.id,

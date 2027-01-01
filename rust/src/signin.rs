@@ -266,6 +266,7 @@ pub async fn jellyfin(app: &AppRef, body: JellyfinSignIn, ip: &str) -> Result<Us
             })
             .await
             .map_err(|_| SignInError::Failed)?;
+        crate::jobs::start(app);
         user = Some(admin);
     } else if let Some(existing) = user.as_mut() {
         existing.avatar = avatar_url(existing);
@@ -407,6 +408,7 @@ pub async fn plex(app: &AppRef, token: &str, ip: &str) -> Result<User, SignInErr
             .update(|d| d["main"]["mediaServerType"] = json!(MediaServerType::Plex as i64))
             .await
             .map_err(|_| SignInError::Failed)?;
+        crate::jobs::start(app);
         user.save(&app.db).await.map_err(|_| SignInError::Failed)?;
         return Ok(user);
     }
@@ -472,6 +474,7 @@ pub async fn plex(app: &AppRef, token: &str, ip: &str) -> Result<User, SignInErr
             .update(|d| d["main"]["mediaServerType"] = json!(MediaServerType::Plex as i64))
             .await
             .map_err(|_| SignInError::Failed)?;
+        crate::jobs::start(app);
     }
     Ok(user)
 }

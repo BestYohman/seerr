@@ -16,6 +16,7 @@ use tower_http::compression::CompressionLayer;
 mod api;
 mod assets;
 mod auth;
+mod availability;
 mod avatarproxy;
 mod books;
 mod cache;
@@ -27,6 +28,7 @@ mod i18n;
 mod icons;
 mod imageproxy;
 mod issues;
+mod jobs;
 mod logging;
 mod media_links;
 mod metadata;
@@ -89,6 +91,14 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
         restart_required: AtomicBool::new(false),
     });
     settings_migrations::run_online(&app).await;
+    if user::User::count(&app.db).await.unwrap_or(0) > 0 {
+        jobs::start(&app);
+    } else {
+        tracing::info!(
+            label = "Server",
+            "Skipping starting the scheduled jobs as we have no Plex/Jellyfin/Emby servers setup yet"
+        );
+    }
 
     // Asks GitHub for updates in the background, once an hour
     {

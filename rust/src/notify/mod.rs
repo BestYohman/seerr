@@ -6,6 +6,9 @@ use crate::state::AppRef;
 use crate::user::User;
 
 pub mod agents;
+pub mod email;
+pub mod pgp;
+pub mod webpush;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i64)]
@@ -87,6 +90,11 @@ pub struct MediaInfo {
     pub tvdb_id: Option<i64>,
     pub status: i64,
     pub status4k: i64,
+    pub imdb_id: Option<String>,
+    pub jellyfin_media_id: Option<String>,
+    pub jellyfin_media_id4k: Option<String>,
+    pub rating_key: Option<String>,
+    pub rating_key4k: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]

@@ -18,8 +18,13 @@ intl_pluralrules = "7"
 md-5 = "0.10"
 maud = { version = "0.27", features = ["axum"] }
 mime_guess = "2"
-p256 = "0.13"
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+aes-gcm = "0.10"
+hkdf = "0.12"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "rustls-native-certs", "ring", "hostname"] }
+pgp = { version = "0.16", default-features = false }
 rand = "0.9"
+rand08 = { package = "rand", version = "0.8" }
 roxmltree = "0.20"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
@@ -29,6 +34,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "derive"] }
 thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "fs", "time", "sync"] }
 tower-http = { version = "0.6", features = ["compression-gzip"] }

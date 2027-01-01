@@ -112,6 +112,11 @@ pub fn format_time(now: time::OffsetDateTime) -> String {
     )
 }
 
+/// The time now as JavaScript's toISOString: `2026-12-17T21:04:46.000Z`
+pub fn iso_now() -> String {
+    iso(&now())
+}
+
 /// Time from the database, as Seerr sends it: `2026-12-17T21:04:46.000Z`
 pub fn iso(stored: &str) -> String {
     let (date, time) = stored

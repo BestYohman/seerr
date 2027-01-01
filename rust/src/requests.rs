@@ -678,6 +678,11 @@ pub fn media_info(media: &Media) -> MediaInfo {
         tvdb_id: media.tvdb_id,
         status: media.status,
         status4k: media.status4k,
+        imdb_id: media.imdb_id.clone(),
+        jellyfin_media_id: media.jellyfin_media_id.clone(),
+        jellyfin_media_id4k: media.jellyfin_media_id4k.clone(),
+        rating_key: media.rating_key.clone(),
+        rating_key4k: media.rating_key4k.clone(),
     }
 }
 
