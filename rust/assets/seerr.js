@@ -612,6 +612,13 @@
         port.value = c.checked ? '443' : '8096';
       });
     });
+    // Number boxes that keep only digits, as the audiobook limits do
+    root.querySelectorAll('input[data-digits-only]').forEach(function (i) {
+      i.addEventListener('input', function () {
+        var clean = i.value.replace(/\D/g, '');
+        if (clean !== i.value) i.value = clean;
+      });
+    });
     // Two checkboxes of which only one can be on
     root.querySelectorAll('input[data-excludes]').forEach(function (c) {
       var other = document.getElementById(c.getAttribute('data-excludes'));

@@ -293,7 +293,7 @@ pub async fn plex_section(ctx: &Ctx, action: &str, setup: bool, state: &Sent2) -
         }
         form method="post" action=(action) class="section" {
             (ctx.csrf_field())
-            input type="hidden" name="op" value="save";
+            (sp::default_submit("save"))
             (row(ctx, Row::text("preset", m(ctx, "serverpreset")), html! {
                 div class="form-input-field" {
                     select id="preset" name="preset" class="rounded-l-only" disabled[state.presets.is_none()] data-plex-preset {
@@ -326,7 +326,15 @@ pub async fn plex_section(ctx: &Ctx, action: &str, setup: bool, state: &Sent2) -
                 }
                 (forms::error("webAppUrl", e("webAppUrl").as_deref()))
             }))
-            (forms::save_bar(ctx, html! {}))
+            div class="actions" {
+                div class="flex justify-end" {
+                    span class="ml-3 inline-flex rounded-md shadow-sm" {
+                        button type="submit" name="op" value="save" class=(widgets::button_class(Look::Primary, Size::Md, "")) {
+                            span class="flex items-center" { (icons::line(crate::icons::outline::ARROW_DOWN_ON_SQUARE, "")) span { (t!(lang, "i18n.save")) } }
+                        }
+                    }
+                }
+            }
         }
         div class="mb-6 mt-10" {
             h2 class="heading" { (m(ctx, "plexlibraries")) }

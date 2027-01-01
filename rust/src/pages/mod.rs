@@ -75,6 +75,10 @@ pub fn router() -> Router<AppRef> {
         .route("/users", get(users::list))
         .route("/settings/logs", get(settings_system::logs))
         .route(
+            "/settings/books",
+            get(settings_pages::books).post(settings_pages::books_post),
+        )
+        .route(
             "/settings/services",
             get(settings_services::services).post(settings_services::services_post),
         )
@@ -291,7 +295,6 @@ const NOT_YET: &[&str] = &[
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
-    "/settings/books",
 ];
 
 /// Where the lists of sections send their choice when there is no script

@@ -397,6 +397,7 @@ async fn agent_page(ctx: Ctx, agent: String, body: Option<String>) -> Response {
         }
         form method="post" action=(ctx.path) class="section" {
             (ctx.csrf_field())
+            (sp::default_submit("save"))
             div class="form-row" {
                 label for="enabled" class="checkbox-label" {
                     (t!(lang, &format!("{}.{}", w.scope, w.enabled)))
