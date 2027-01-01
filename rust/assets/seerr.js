@@ -583,6 +583,35 @@
         if (e.target.name === 'types' && e.target.checked) on.checked = true;
       });
     });
+    // Plex: a server found on plex.tv fills in its address
+    root.querySelectorAll('select[data-plex-preset]').forEach(function (s) {
+      s.addEventListener('change', function () {
+        var o = s.options[s.selectedIndex];
+        if (!o || !o.getAttribute('data-address')) return;
+        var form = s.form;
+        form.querySelector('#hostname').value = o.getAttribute('data-address');
+        form.querySelector('#port').value = o.getAttribute('data-port');
+        var ssl = form.querySelector('#useSsl');
+        ssl.checked = o.getAttribute('data-ssl') === 'true';
+        ssl.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    // http:// or https:// in front of a host name, as its SSL box says
+    root.querySelectorAll('[data-scheme-for]').forEach(function (p) {
+      var box = document.getElementById(p.getAttribute('data-scheme-for'));
+      if (!box) return;
+      box.addEventListener('change', function () {
+        p.textContent = box.checked ? 'https://' : 'http://';
+      });
+    });
+    // Jellyfin: turning SSL on or off sets the usual port
+    root.querySelectorAll('input[data-ssl-port]').forEach(function (c) {
+      var port = document.getElementById(c.getAttribute('data-ssl-port'));
+      if (!port) return;
+      c.addEventListener('change', function () {
+        port.value = c.checked ? '443' : '8096';
+      });
+    });
     // Two checkboxes of which only one can be on
     root.querySelectorAll('input[data-excludes]').forEach(function (c) {
       var other = document.getElementById(c.getAttribute('data-excludes'));

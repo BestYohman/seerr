@@ -31,6 +31,7 @@ mod profile;
 mod pwa;
 mod request_dialog;
 mod requests;
+mod settings_media;
 mod settings_notify;
 mod settings_pages;
 mod settings_system;
@@ -72,6 +73,14 @@ pub fn router() -> Router<AppRef> {
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
         .route("/settings/logs", get(settings_system::logs))
+        .route(
+            "/settings/plex",
+            get(settings_media::plex).post(settings_media::plex_form),
+        )
+        .route(
+            "/settings/jellyfin",
+            get(settings_media::jellyfin).post(settings_media::jellyfin_form),
+        )
         .route(
             "/settings/jobs",
             get(settings_system::jobs).post(settings_system::jobs_post),
@@ -258,8 +267,6 @@ const NOT_YET: &[&str] = &[
     "/resetpassword",
     "/resetpassword/{guid}",
     "/settings/books",
-    "/settings/jellyfin",
-    "/settings/plex",
     "/settings/services",
 ];
 

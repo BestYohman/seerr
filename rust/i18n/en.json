@@ -17,5 +17,6 @@
   "rust.dialog.allUsers": "All users",
   "rust.actions": "Actions",
   "rust.running": "Running",
-  "rust.job.bookSync": "Audiobook Request Sync"
+  "rust.job.bookSync": "Audiobook Request Sync",
+  "rust.library.toggle": "Scan this library"
 }
