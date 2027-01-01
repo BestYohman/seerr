@@ -54,6 +54,7 @@ impl MediaRequest {
     pub fn tag_list(&self) -> Vec<i64> {
         self.tags
             .as_deref()
+            .filter(|t| *t != "none")
             .unwrap_or("")
             .split(',')
             .filter_map(|t| t.trim().parse().ok())
@@ -65,7 +66,7 @@ impl MediaRequest {
 pub fn tags_json(tags: Option<&str>) -> Value {
     match tags {
         None => Value::Null,
-        Some("") => Value::Array(Vec::new()),
+        Some("") | Some("none") => Value::Array(Vec::new()),
         Some(t) => Value::Array(
             t.split(',')
                 .map(|v| {
