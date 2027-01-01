@@ -1068,6 +1068,7 @@
   "components.Settings.SettingsBooks.testlistenarr": "Test Listenarr",
   "components.Settings.SettingsBooks.tofindprofiles": "Test Listenarr to see its profiles and folders.",
   "components.Settings.SettingsJobsCache.availability-sync": "Media Availability Sync",
+  "components.Settings.SettingsJobsCache.book-sync": "Audiobook Request Sync",
   "components.Settings.SettingsJobsCache.cache": "Cache",
   "components.Settings.SettingsJobsCache.cacheDescription": "Seerr caches requests to external API endpoints to optimize performance and avoid making unnecessary API calls.",
   "components.Settings.SettingsJobsCache.cacheflushed": "{cachename} cache flushed.",
