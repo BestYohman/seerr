@@ -1,0 +1,124 @@
+#![allow(dead_code)] // Some parts are for pages still being moved over; removed when all are here
+//! Seerr with audiobooks, in Rust. One program: the server, the pages and, on
+//! Windows, the service.
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use anyhow::Result;
+use axum::Router;
+use axum::middleware::from_fn_with_state;
+use axum::routing::get;
+use tower_http::compression::CompressionLayer;
+
+mod api;
+mod assets;
+mod auth;
+mod avatarproxy;
+mod cache;
+mod db;
+mod error;
+mod i18n;
+mod icons;
+mod imageproxy;
+mod logging;
+mod pages;
+mod permissions;
+mod servers;
+mod service;
+mod session;
+mod settings;
+mod settings_migrations;
+mod signin;
+mod state;
+mod ui;
+mod update;
+mod user;
+
+use state::{AppRef, AppState};
+
+/// Where settings, the database, logs and caches are kept
+fn config_directory() -> PathBuf {
+    match std::env::var_os("CONFIG_DIRECTORY") {
+        Some(dir) => PathBuf::from(dir),
+        None => PathBuf::from("config"),
+    }
+}
+
+pub fn router(app: AppRef) -> Router {
+    Router::new()
+        .nest("/api/v1", api::router())
+        .route("/api/v1/", get(api::root))
+        .merge(pages::router())
+        .route("/assets/{*name}", get(assets::asset))
+        .route("/avatarproxy/{id}", get(avatarproxy::avatar))
+        .fallback(assets::public_or_not_found)
+        .layer(from_fn_with_state(app.clone(), auth::resolve))
+        .layer(CompressionLayer::new())
+        .with_state(app)
+}
+
+/// Starts everything and serves until `stop` finishes
+pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static) -> Result<()> {
+    let config = config_directory();
+    std::fs::create_dir_all(&config)?;
+    let _logs = logging::init(&config);
+    tracing::info!("Starting Seerr version {}", state::version());
+
+    let settings = settings::Settings::load(&config).await?;
+    let db = db::open(&config).await?;
+    i18n::init();
+    let app: AppRef = Arc::new(AppState {
+        settings,
+        db,
+        http: state::http_client(),
+        config,
+        restart_required: AtomicBool::new(false),
+    });
+    settings_migrations::run_online(&app).await;
+
+    // Asks GitHub for updates in the background, once an hour
+    {
+        let app = app.clone();
+        tokio::spawn(async move {
+            loop {
+                if app.settings.bool("/main/versionCheck") {
+                    update::check(&app).await;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
+
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(5055);
+    let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    tracing::info!("Server ready on port {port}");
+    axum::serve(
+        listener,
+        router(app).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(stop)
+    .await?;
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    if service::handles_arguments()? {
+        return Ok(());
+    }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(serve(async {
+            let _ = tokio::signal::ctrl_c().await;
+        }))
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,86 @@
+# Tests the Rust version and builds it for Windows. Runs on the rust branch only.
+name: Rust
+
+on:
+  push:
+    branches: [rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-linux-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-linux-
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      COMMIT_TAG: ${{ github.sha }}
+      BUILD_BRANCH: rust
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-windows-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-windows-
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked
+      - name: Check that it starts
+        run: |
+          $env:CONFIG_DIRECTORY = "$env:RUNNER_TEMP\seerr-config"
+          $process = Start-Process target\release\seerr.exe -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $status = Invoke-RestMethod http://127.0.0.1:5055/api/v1/status?checkUpdateAvailable=false; $ok = $true } catch {}
+          }
+          Stop-Process $process.Id
+          if (-not $ok) { throw 'It did not start' }
+          if ($status.commitTag -ne $env:COMMIT_TAG) { throw "Wrong version: $($status.commitTag)" }
+          "Memory when started: {0:N0} MB" -f ($process.PeakWorkingSet64 / 1MB)
+          "Program size: {0:N1} MB" -f ((Get-Item target\release\seerr.exe).Length / 1MB)
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: seerr-windows
+          path: rust/target/release/seerr.exe
+          if-no-files-found: error
+          retention-days: 14
