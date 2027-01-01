@@ -16,6 +16,7 @@ use crate::user::User;
 
 mod actions;
 pub mod badges;
+mod browse;
 pub mod cards;
 mod companies;
 pub mod discover;
@@ -27,6 +28,28 @@ pub fn router() -> Router<AppRef> {
     let mut router = Router::new()
         .route("/", get(discover::home))
         .route("/actions/{name}", post(actions::action))
+        .route("/discover/movies", get(browse::movies))
+        .route("/discover/tv", get(browse::tv))
+        .route("/discover/trending", get(browse::trending))
+        .route("/discover/movies/upcoming", get(browse::upcoming_movies))
+        .route("/discover/tv/upcoming", get(browse::upcoming_tv))
+        .route("/discover/movies/genre/{id}", get(browse::movie_genre))
+        .route("/discover/tv/genre/{id}", get(browse::tv_genre))
+        .route("/discover/movies/genres", get(browse::movie_genres))
+        .route("/discover/tv/genres", get(browse::tv_genres))
+        .route(
+            "/discover/movies/language/{code}",
+            get(browse::movie_language),
+        )
+        .route("/discover/tv/language/{code}", get(browse::tv_language))
+        .route("/discover/movies/studio/{id}", get(browse::studio))
+        .route("/discover/tv/network/{id}", get(browse::network))
+        .route("/discover/movies/keyword", get(browse::movie_keyword))
+        .route("/discover/tv/keyword", get(browse::tv_keyword))
+        .route("/discover/watchlist", get(browse::my_watchlist))
+        .route("/profile/watchlist", get(browse::profile_watchlist))
+        .route("/users/{id}/watchlist", get(browse::user_watchlist))
+        .route("/search", get(browse::search))
         .route("/login", get(login::page))
         .route("/login/local", post(login::local))
         .route("/login/jellyfin", post(login::jellyfin))
@@ -51,22 +74,6 @@ const NOT_YET: &[&str] = &[
     "/book/{asin}",
     "/books",
     "/collection/{collectionId}",
-    "/discover/movies",
-    "/discover/movies/genre/{genreId}",
-    "/discover/movies/genres",
-    "/discover/movies/keyword",
-    "/discover/movies/language/{language}",
-    "/discover/movies/studio/{studioId}",
-    "/discover/movies/upcoming",
-    "/discover/trending",
-    "/discover/tv",
-    "/discover/tv/genre/{genreId}",
-    "/discover/tv/genres",
-    "/discover/tv/keyword",
-    "/discover/tv/language/{language}",
-    "/discover/tv/network/{networkId}",
-    "/discover/tv/upcoming",
-    "/discover/watchlist",
     "/issues",
     "/issues/{issueId}",
     "/movie/{movieId}",
@@ -87,12 +94,10 @@ const NOT_YET: &[&str] = &[
     "/profile/settings/notifications/webpush",
     "/profile/settings/password",
     "/profile/settings/permissions",
-    "/profile/watchlist",
     "/requests",
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
-    "/search",
     "/settings",
     "/settings/about",
     "/settings/books",
@@ -134,7 +139,6 @@ const NOT_YET: &[&str] = &[
     "/users/{userId}/settings/notifications/webpush",
     "/users/{userId}/settings/password",
     "/users/{userId}/settings/permissions",
-    "/users/{userId}/watchlist",
 ];
 
 /// The whole app, for pages that ask the API as Seerr's own pages do

@@ -17,7 +17,9 @@ pub fn document(ctx: &Ctx, title: &str, body_class: &str, content: Markup) -> Ma
     let app_title = ctx.app.settings.application_title();
     html! {
         (DOCTYPE)
-        html lang=(lang) dir=(crate::i18n::direction(lang)) class="bg-gray-900" {
+        html lang=(lang) dir=(crate::i18n::direction(lang)) class="bg-gray-900"
+            data-label-remove=(tt!(lang, "components.Discover.DiscoverSliderEdit.remove"))
+            data-label-noresults=(tt!(lang, "i18n.noresults")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";

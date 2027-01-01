@@ -182,7 +182,10 @@
         e.preventDefault();
         link.classList.add('opacity-50');
         var loaded = link.href;
-        fetch(loaded, { credentials: 'same-origin' })
+        fetch(loaded, {
+          credentials: 'same-origin',
+          headers: { 'X-Seerr-Fragment': '1' },
+        })
           .then(function (r) {
             return r.text();
           })
@@ -213,8 +216,225 @@
     });
   }
 
+  // Search-and-pick fields (keywords, studios): the typed text searches, the
+  // chosen ones are kept in the form's own field as their ids
+  var pickerCount = 0;
+  function wirePickers(root) {
+    root.querySelectorAll('input[data-picker]').forEach(function (input) {
+      if (input.getAttribute('data-picked')) return;
+      input.setAttribute('data-picked', '1');
+      var source = input.getAttribute('data-picker');
+      var sep = input.getAttribute('data-multi');
+      var lookup = source.indexOf('company') >= 0 ? '/studio/' : '/keyword/';
+      var hidden = document.createElement('input');
+      hidden.type = 'hidden';
+      hidden.name = input.name;
+      hidden.value = input.value;
+      input.removeAttribute('name');
+      input.value = '';
+      input.removeAttribute('inputmode');
+      var id = 'picker-' + ++pickerCount;
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-expanded', 'false');
+      input.setAttribute('aria-controls', id);
+      input.setAttribute('autocomplete', 'off');
+      var chosen = document.createElement('ul');
+      chosen.className = 'mb-2 flex flex-wrap gap-2';
+      var list = document.createElement('ul');
+      list.id = id;
+      list.setAttribute('role', 'listbox');
+      list.className =
+        'absolute z-50 mt-1 hidden max-h-60 w-full overflow-auto rounded-md bg-gray-700 py-1 text-sm ring-1 ring-gray-500';
+      var live = document.createElement('div');
+      live.className = 'sr-only';
+      live.setAttribute('role', 'status');
+      var wrap = document.createElement('div');
+      wrap.className = 'relative';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(hidden);
+      wrap.appendChild(chosen);
+      wrap.appendChild(input);
+      wrap.appendChild(list);
+      wrap.appendChild(live);
+      var items = [];
+      var active = -1;
+      var ids = function () {
+        return hidden.value
+          ? hidden.value.split(sep || ',').filter(Boolean)
+          : [];
+      };
+      var addChip = function (value, name) {
+        var li = document.createElement('li');
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className =
+          'inline-flex items-center rounded-full bg-indigo-600 px-3 py-1 text-sm text-white hover:bg-indigo-500';
+        b.textContent = name + ' ×';
+        b.setAttribute(
+          'aria-label',
+          (document.documentElement.getAttribute('data-label-remove') ||
+            'Remove') +
+            ' ' +
+            name
+        );
+        b.addEventListener('click', function () {
+          hidden.value = ids()
+            .filter(function (v) {
+              return v !== value;
+            })
+            .join(sep || ',');
+          li.parentNode.removeChild(li);
+          input.focus();
+        });
+        li.appendChild(b);
+        chosen.appendChild(li);
+      };
+      ids().forEach(function (v) {
+        fetch('/api/v1' + lookup + encodeURIComponent(v), {
+          credentials: 'same-origin',
+        })
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .then(function (d) {
+            addChip(v, (d && d.name) || v);
+          });
+      });
+      var close = function () {
+        list.classList.add('hidden');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        active = -1;
+      };
+      var choose = function (item) {
+        var value = String(item.id);
+        if (sep) {
+          var now = ids();
+          if (now.indexOf(value) < 0) {
+            now.push(value);
+            hidden.value = now.join(sep);
+            addChip(value, item.name);
+          }
+        } else {
+          hidden.value = value;
+          chosen.innerHTML = '';
+          addChip(value, item.name);
+        }
+        input.value = '';
+        close();
+      };
+      var show = function () {
+        list.innerHTML = '';
+        items.forEach(function (item, i) {
+          var li = document.createElement('li');
+          li.id = id + '-' + i;
+          li.setAttribute('role', 'option');
+          li.className =
+            'cursor-pointer px-3 py-2 text-white hover:bg-gray-600';
+          li.textContent = item.name;
+          li.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            choose(item);
+          });
+          list.appendChild(li);
+        });
+        var open = items.length > 0;
+        list.classList.toggle('hidden', !open);
+        input.setAttribute('aria-expanded', open ? 'true' : 'false');
+        live.textContent = open
+          ? items.length + ''
+          : document.documentElement.getAttribute('data-label-noresults') || '';
+      };
+      var mark = function () {
+        Array.prototype.forEach.call(list.children, function (li, i) {
+          var on = i === active;
+          li.setAttribute('aria-selected', on ? 'true' : 'false');
+          li.classList.toggle('bg-indigo-600', on);
+        });
+        if (active >= 0)
+          input.setAttribute('aria-activedescendant', id + '-' + active);
+      };
+      var timer;
+      input.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = input.value.trim();
+        if (!q) {
+          items = [];
+          show();
+          return;
+        }
+        timer = setTimeout(function () {
+          fetch(
+            '/api/v1' + source + '?query=' + encodeURIComponent(q) + '&page=1',
+            {
+              credentials: 'same-origin',
+            }
+          )
+            .then(function (r) {
+              return r.ok ? r.json() : { results: [] };
+            })
+            .then(function (d) {
+              items = (d.results || []).slice(0, 20);
+              active = -1;
+              show();
+            });
+        }, 300);
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' && items.length) {
+          e.preventDefault();
+          active = Math.min(items.length - 1, active + 1);
+          mark();
+        } else if (e.key === 'ArrowUp' && items.length) {
+          e.preventDefault();
+          active = Math.max(0, active - 1);
+          mark();
+        } else if (e.key === 'Enter' && active >= 0) {
+          e.preventDefault();
+          choose(items[active]);
+        } else if (e.key === 'Escape') {
+          close();
+        }
+      });
+      input.addEventListener('blur', function () {
+        setTimeout(close, 150);
+      });
+    });
+  }
+
+  // Panels that open from a button (<details>) close with their close
+  // button or Escape, and the focus goes back to what opened them
+  function wireDetails(root) {
+    root.querySelectorAll('details').forEach(function (d) {
+      var summary = d.querySelector('summary');
+      d.querySelectorAll('[data-close-details]').forEach(function (c) {
+        c.addEventListener('click', function (e) {
+          e.preventDefault();
+          d.open = false;
+          if (summary) summary.focus();
+        });
+      });
+      d.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && d.open) {
+          d.open = false;
+          if (summary) summary.focus();
+        }
+      });
+      d.addEventListener('toggle', function () {
+        if (!d.open) return;
+        var first = d.querySelector(
+          '[role=dialog] a, [role=dialog] input, [role=dialog] select, [role=dialog] button'
+        );
+        if (first) first.focus();
+      });
+    });
+  }
+
   function wire(root) {
     formatTimes(root);
+    wireDetails(root);
+    wirePickers(root);
     wireSliders(root);
     wireAsyncForms(root);
     wireLoadMore(root);
