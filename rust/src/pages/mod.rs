@@ -33,6 +33,7 @@ mod request_dialog;
 mod requests;
 mod settings_notify;
 mod settings_pages;
+mod settings_system;
 mod titles;
 mod users;
 pub mod widgets;
@@ -70,6 +71,12 @@ pub fn router() -> Router<AppRef> {
         .route("/blocklist", get(blocklist::page))
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
+        .route("/settings/logs", get(settings_system::logs))
+        .route(
+            "/settings/jobs",
+            get(settings_system::jobs).post(settings_system::jobs_post),
+        )
+        .route("/settings/about", get(settings_system::about))
         .route(
             "/settings",
             get(settings_pages::main).post(settings_pages::main_post),
@@ -250,11 +257,8 @@ const NOT_YET: &[&str] = &[
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
-    "/settings/about",
     "/settings/books",
     "/settings/jellyfin",
-    "/settings/jobs",
-    "/settings/logs",
     "/settings/plex",
     "/settings/services",
 ];

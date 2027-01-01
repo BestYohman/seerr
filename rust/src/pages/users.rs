@@ -1161,7 +1161,7 @@ pub async fn import(ctx: Ctx, body: Option<String>) -> Response {
         );
     }
     let strong = maud::PreEscaped("<strong class=\"font-semibold text-white\">".to_string());
-    let th = "bg-gray-500 py-3 text-left text-xs font-medium uppercase leading-4 tracking-wider text-gray-200 md:px-6";
+    let th = "bg-gray-600 py-3 text-left text-xs font-medium uppercase leading-4 tracking-wider text-gray-200 md:px-6";
     let body_markup = html! {
         @if !list.is_empty() {
             @if ctx.app.settings.bool("/main/newPlexLogin") {
@@ -1178,7 +1178,7 @@ pub async fn import(ctx: Ctx, body: Option<String>) -> Response {
                             table class="min-w-full" {
                                 thead {
                                     tr {
-                                        th class="w-16 bg-gray-500 px-4 py-3" {
+                                        th class="w-16 bg-gray-600 px-4 py-3" {
                                             (super::request_dialog::slide_checkbox("allUsers", "1", false, false, &tt!(lang, "rust.dialog.allUsers")))
                                         }
                                         th class={ "px-1 " (th) } { (t!(lang, &format!("{scope}.user"))) }

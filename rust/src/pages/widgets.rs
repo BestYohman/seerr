@@ -66,6 +66,25 @@ pub fn link_button(href: &str, look: Look, size: Size, extra: &str, content: Mar
     }
 }
 
+/// Table.TH and Table.TD of the fork (headers dark enough to read)
+pub const TH: &str = "px-4 py-3 bg-gray-600 text-left text-xs leading-4 font-medium text-gray-200 uppercase tracking-wider truncate";
+pub const TD: &str = "px-4 py-4 text-left text-sm leading-5 text-white";
+
+/// Table: scrolls sideways on narrow screens
+pub fn table(content: maud::Markup) -> maud::Markup {
+    maud::html! {
+        div class="flex flex-col" {
+            div class="-mx-4 my-2 overflow-x-auto md:mx-0 lg:mx-0" {
+                div class="inline-block min-w-full py-2 align-middle" {
+                    div class="overflow-hidden rounded-lg shadow md:mx-0 lg:mx-0" {
+                        table class="min-w-full" { (content) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A link styled as a button that opens another site in a new tab
 pub fn external_button(href: &str, look: Look, size: Size, extra: &str, content: Markup) -> Markup {
     html! {

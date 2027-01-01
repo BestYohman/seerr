@@ -83,6 +83,15 @@
           hour: 'numeric',
           minute: '2-digit',
         });
+      } else if (fmt === 'logtime') {
+        el.textContent = d.toLocaleString(lang, {
+          year: 'numeric',
+          month: 'short',
+          day: '2-digit',
+          hour: 'numeric',
+          minute: 'numeric',
+          second: 'numeric',
+        });
       } else if (fmt === 'time') {
         el.textContent = d.toLocaleTimeString(lang);
       } else if (fmt === 'utcdate') {
@@ -116,6 +125,11 @@
           }).format(v);
         } else if (kind === 'number') {
           el.textContent = new Intl.NumberFormat(lang).format(v);
+        } else if (kind === 'percent') {
+          el.textContent = new Intl.NumberFormat(lang, {
+            style: 'percent',
+            maximumFractionDigits: 2,
+          }).format(v);
         }
       } catch {
         /* keep the server's text */
@@ -615,6 +629,55 @@
       };
       form.addEventListener('change', update);
       update();
+    });
+    // Copying a fixed text, such as a log line
+    root.querySelectorAll('[data-copy-text]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var text = b.getAttribute('data-copy-text');
+        var done = function () {
+          toast('success', b.getAttribute('data-copied'));
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(text).then(done);
+      });
+    });
+    // A list that applies its choice at once
+    root
+      .querySelectorAll('select[data-submit-on-change]')
+      .forEach(function (s) {
+        s.addEventListener('change', function () {
+          s.form.submit();
+        });
+      });
+    // Parts that stay up to date while the page is open, as Seerr's do;
+    // left alone while the focus is inside them
+    root.querySelectorAll('[data-auto-refresh][id]').forEach(function (part) {
+      var every = Number(part.getAttribute('data-auto-refresh')) || 5000;
+      var id = part.id;
+      var timer = setInterval(function () {
+        var now = document.getElementById(id);
+        if (!now || !now.hasAttribute('data-auto-refresh')) {
+          clearInterval(timer);
+          return;
+        }
+        if (document.hidden || now.contains(document.activeElement)) return;
+        if (now.querySelector('details[open]')) return;
+        fetch(location.href, { credentials: 'same-origin' })
+          .then(function (r) {
+            return r.ok ? r.text() : null;
+          })
+          .then(function (html) {
+            if (!html) return;
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var fresh = doc.getElementById(id);
+            var current = document.getElementById(id);
+            if (!fresh || !current) return;
+            if (current.contains(document.activeElement)) return;
+            if (fresh.innerHTML === current.innerHTML) return;
+            current.innerHTML = fresh.innerHTML;
+            wire(current);
+          });
+      }, every);
     });
     root.querySelectorAll('[data-copy-from]').forEach(function (b) {
       b.addEventListener('click', function () {

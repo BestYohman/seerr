@@ -14,5 +14,8 @@
   "rust.dialog.allSeasons": "All seasons",
   "rust.dialog.allMovies": "All movies",
   "rust.go": "Go",
-  "rust.dialog.allUsers": "All users"
+  "rust.dialog.allUsers": "All users",
+  "rust.actions": "Actions",
+  "rust.running": "Running",
+  "rust.job.bookSync": "Audiobook Request Sync"
 }

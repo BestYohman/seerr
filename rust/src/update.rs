@@ -90,3 +90,19 @@ async fn ask(app: &AppRef) -> (bool, i64) {
         (!newest.is_empty() && !newest.contains(&version()), 0)
     }
 }
+
+/// The latest releases of this fork, for the About page (None when GitHub
+/// can't be reached)
+pub async fn releases(app: &AppRef) -> Option<Vec<Value>> {
+    let request = app
+        .http
+        .get(format!(
+            "https://api.github.com/repos/{REPOSITORY}/releases"
+        ))
+        .query(&[("per_page", "20")])
+        .header("Accept", "application/json");
+    match cache::get_json(cache::get("github"), request, "releases?per_page=20").await {
+        Ok(Value::Array(list)) => Some(list),
+        _ => None,
+    }
+}
