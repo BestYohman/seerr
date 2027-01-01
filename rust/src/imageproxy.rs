@@ -73,6 +73,9 @@ pub struct ImageProxy {
     headers: Vec<(String, String)>,
     index: OnceCell<Mutex<CacheIndex>>,
     pending: tokio::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// axios-rate-limit: at most this many downloads in any second
+    per_second: Option<usize>,
+    recent: tokio::sync::Mutex<std::collections::VecDeque<std::time::Instant>>,
 }
 
 impl ImageProxy {
@@ -87,6 +90,44 @@ impl ImageProxy {
             headers: Vec::new(),
             index: OnceCell::new(),
             pending: Default::default(),
+            per_second: None,
+            recent: Default::default(),
+        }
+    }
+
+    /// Seerr's { maxRequests, maxRPS } limit (maxRPS wins: requests per second)
+    pub fn with_rate_limit(mut self, per_second: usize) -> Self {
+        self.per_second = Some(per_second);
+        self
+    }
+
+    /// Waits until another download fits in the last second's allowance
+    async fn wait_turn(&self) {
+        let Some(limit) = self.per_second else { return };
+        loop {
+            let wait = {
+                let mut recent = self.recent.lock().await;
+                let now = std::time::Instant::now();
+                while recent
+                    .front()
+                    .is_some_and(|t| now.duration_since(*t).as_millis() >= 1000)
+                {
+                    recent.pop_front();
+                }
+                if recent.len() < limit {
+                    recent.push_back(now);
+                    None
+                } else {
+                    recent.front().map(|t| {
+                        std::time::Duration::from_millis(1000)
+                            .saturating_sub(now.duration_since(*t))
+                    })
+                }
+            };
+            match wait {
+                None => return,
+                Some(d) => tokio::time::sleep(d).await,
+            }
         }
     }
 
@@ -187,6 +228,7 @@ impl ImageProxy {
         } else {
             format!("{}{path}", self.base_url)
         };
+        self.wait_turn().await;
         let mut request = self.http.get(&url);
         for (name, value) in &self.headers {
             request = request.header(name, value);
@@ -360,6 +402,101 @@ fn now_ms() -> u128 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0)
+}
+
+const MAX_CACHE_SIZE: u64 = 1024 * 1024 * 1024;
+
+fn tmdb_proxy(app: &crate::state::AppState) -> &'static Arc<ImageProxy> {
+    static PROXY: std::sync::OnceLock<Arc<ImageProxy>> = std::sync::OnceLock::new();
+    PROXY.get_or_init(|| {
+        Arc::new(
+            ImageProxy::new(&app.config, &app.http, "tmdb", "https://image.tmdb.org")
+                .with_rate_limit(50)
+                .with_max_size(MAX_CACHE_SIZE),
+        )
+    })
+}
+
+fn tvdb_proxy(app: &crate::state::AppState) -> &'static Arc<ImageProxy> {
+    static PROXY: std::sync::OnceLock<Arc<ImageProxy>> = std::sync::OnceLock::new();
+    PROXY.get_or_init(|| {
+        Arc::new(
+            ImageProxy::new(
+                &app.config,
+                &app.http,
+                "tvdb",
+                "https://artworks.thetvdb.com",
+            )
+            .with_rate_limit(50)
+            .with_max_size(MAX_CACHE_SIZE),
+        )
+    })
+}
+
+fn allowed_segment(segment: &str) -> bool {
+    static PLAIN: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"^[\w.-]+$").unwrap());
+    static DUOTONE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)^w\d+_filter\(duotone,[\da-f]{6},[\da-f]{6}\)$").unwrap()
+    });
+    segment != "." && segment != ".." && (PLAIN.is_match(segment) || DUOTONE.is_match(segment))
+}
+
+/// GET /imageproxy/{type}/{*path}: TMDB and TVDB pictures from the image cache
+pub async fn route(
+    axum::extract::State(app): axum::extract::State<crate::state::AppRef>,
+    axum::extract::Path((kind, path)): axum::extract::Path<(String, String)>,
+) -> axum::response::Response {
+    use crate::error::ApiError;
+    use axum::response::IntoResponse;
+    if !app.settings.bool("/main/cacheImages") {
+        return ApiError::message(404, "Image caching is disabled.").into_response();
+    }
+    // Express hands over the path split at "/", decoded; Seerr joins it again
+    let decoded: Vec<String> = path
+        .split('/')
+        .map(|s| crate::gate::js::decode_uri_component(s).unwrap_or_else(|| s.to_string()))
+        .collect();
+    let joined = format!("/{}", decoded.join("/"));
+    if joined.starts_with("//") || joined.contains("://") {
+        tracing::error!(imagePath = %joined, "Invalid URL for image proxy");
+        return ApiError::message(403, "Invalid URL for image proxy.").into_response();
+    }
+    let segments: Vec<&str> = joined.split('/').filter(|s| !s.is_empty()).collect();
+    if !segments.iter().all(|s| allowed_segment(s)) {
+        return ApiError::message(400, "Invalid image path.").into_response();
+    }
+    let image_path = format!("/{}", segments.join("/"));
+    let proxy = match kind.as_str() {
+        "tmdb" => tmdb_proxy(&app),
+        "tvdb" => tvdb_proxy(&app),
+        _ => {
+            tracing::error!(imagePath = %image_path, r#type = %kind, "Unsupported image type");
+            return ApiError::message(400, "Unsupported image type.").into_response();
+        }
+    };
+    match proxy.get(&image_path, None).await {
+        Ok(image) => (
+            [
+                ("content-type", format!("image/{}", image.meta.extension)),
+                (
+                    "cache-control",
+                    format!("public, max-age={}", image.meta.cur_revalidate),
+                ),
+                ("os-cache-key", image.meta.cache_key.clone()),
+                (
+                    "os-cache-status",
+                    if image.meta.cache_miss { "MISS" } else { "HIT" }.to_string(),
+                ),
+            ],
+            image.bytes,
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::error!(imagePath = %image_path, errorMessage = %e, "Failed to proxy image");
+            ApiError::message(500, "Failed to proxy image.").into_response()
+        }
+    }
 }
 
 #[cfg(test)]

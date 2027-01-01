@@ -21,6 +21,7 @@ mod avatarproxy;
 mod books;
 mod cache;
 mod db;
+mod docs;
 mod downloads;
 mod entity;
 mod error;
@@ -35,6 +36,7 @@ mod logging;
 mod media_links;
 mod metadata;
 mod models;
+mod network;
 mod notify;
 mod pages;
 mod permissions;
@@ -77,6 +79,10 @@ fn routes(app: AppRef) -> Router {
         .merge(pages::router())
         .route("/assets/{*name}", get(assets::asset))
         .route("/avatarproxy/{id}", get(avatarproxy::avatar))
+        .route("/imageproxy/{kind}/{*path}", get(imageproxy::route))
+        .route("/api-docs", axum::routing::any(docs::serve))
+        .route("/api-docs/", axum::routing::any(docs::serve))
+        .route("/api-docs/{*rest}", axum::routing::any(docs::serve))
         .fallback(assets::public_or_not_found)
         .layer(from_fn_with_state(app.clone(), auth::resolve))
         .layer(CompressionLayer::new())
@@ -93,6 +99,8 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
     let db = db::open(&config).await?;
     let http = state::http_client();
     let settings = settings::Settings::load(&config, &db, &http).await?;
+    // Settings > Network takes effect now, as in Seerr: proxy, IPv4 first, DNS cache
+    let http = network::client(&settings);
     i18n::init();
     let _ = state::STARTUP_NETWORK.set(state::StartupNetwork {
         trust_proxy: settings.bool("/network/trustProxy"),
@@ -105,6 +113,10 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
         config,
         restart_required: AtomicBool::new(false),
     });
+    {
+        let app = app.clone();
+        tokio::spawn(async move { network::check_proxy(&app.settings, &app.http).await });
+    }
     tracing::info!(label = "Notifications", "Registered notification agents");
     if user::User::count(&app.db).await.unwrap_or(0) > 0 {
         jobs::start(&app);

@@ -13,6 +13,7 @@ axum-extra = { version = "0.10", features = ["cookie"] }
 base64 = "0.22"
 brotli = "8"
 flate2 = "1"
+hickory-resolver = "0.25"
 bcrypt = "0.17"
 futures = "0.3"
 hmac = "0.12"

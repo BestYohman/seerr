@@ -744,7 +744,11 @@ pub async fn caches(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<Json
         let (size, count) = crate::imageproxy::ImageProxy::stats(&app.config, key).await;
         images.insert(key.into(), json!({ "size": size, "imageCount": count }));
     }
-    Ok(Json(json!({ "apiCaches": api, "imageCache": images })))
+    let mut out = json!({ "apiCaches": api, "imageCache": images });
+    if let Some(dns) = crate::network::dns_cache() {
+        out["dnsCache"] = json!({ "stats": dns.stats_json(), "entries": dns.entries_json() });
+    }
+    Ok(Json(out))
 }
 
 pub async fn flush_cache(viewer: Viewer, Path(id): Path<String>) -> ApiResult<Response> {
@@ -758,9 +762,15 @@ pub async fn flush_cache(viewer: Viewer, Path(id): Path<String>) -> ApiResult<Re
     }
 }
 
-pub async fn flush_dns(viewer: Viewer, Path(_entry): Path<String>) -> ApiResult<Response> {
+pub async fn flush_dns(viewer: Viewer, Path(entry): Path<String>) -> ApiResult<Response> {
     admin(&viewer)?;
-    Err(ApiError::message(404, "Cache not found."))
+    match crate::network::dns_cache() {
+        Some(cache) => {
+            cache.clear(&entry);
+            Ok(StatusCode::NO_CONTENT.into_response())
+        }
+        None => Err(ApiError::message(404, "Cache not found.")),
+    }
 }
 
 pub async fn initialize(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<Json<Value>> {

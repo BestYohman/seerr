@@ -278,8 +278,14 @@ pub async fn gate(State(app): State<AppRef>, request: Request, next: Next) -> Re
     }
 
     parts.extensions.insert(ParsedBody(parsed));
+    // Seerr's clearCookies: image answers carry no cookies, so they can be cached
+    let images = path.starts_with("/imageproxy");
     let mut response = next.run(Request::from_parts(parts, body)).await;
-    add_cookies(&mut response, &cookies);
+    if images {
+        response.headers_mut().remove(SET_COOKIE);
+    } else {
+        add_cookies(&mut response, &cookies);
+    }
     response
 }
 

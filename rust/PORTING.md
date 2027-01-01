@@ -240,8 +240,8 @@ Every part of Seerr is listed here, so nothing is left out. A part is ticked onc
 Also outside /api/v1:
 
 - [x] `GET /avatarproxy/{jellyfinUserId}`
-- [ ] `GET /imageproxy/{type}/{path}` (TMDB and other pictures, when caching is on)
-- [ ] `/api-docs` (the API documentation page)
+- [x] `GET /imageproxy/{type}/{path}` (TMDB and TVDB pictures, when caching is on)
+- [x] `/api-docs` (the API documentation page, same files and script)
 - [x] Checking every request against seerr-api.yml, with the same error answers (same order, defaults, 400/401/404/405/415 wording)
 
 ## Pages (93)
@@ -366,6 +366,6 @@ Also outside /api/v1:
 - [x] CSRF protection (same cookies and tokens)
 - [x] Request bodies read like Express (100kb limit, gzip/deflate/br, the same JSON error messages)
 - [x] Errors from other services worded like Node (connect ECONNREFUSED ..., timeout of ...ms exceeded)
-- [ ] Network settings: proxy, DNS cache, IPv4 first
+- [x] Network settings: proxy with bypass rules, DNS cache with its statistics, IPv4 first
 - [ ] Windows installer for this version
 - [ ] Service worker and push notifications in the browser
