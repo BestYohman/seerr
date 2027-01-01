@@ -66,6 +66,13 @@ pub fn link_button(href: &str, look: Look, size: Size, extra: &str, content: Mar
     }
 }
 
+/// A link styled as a button that opens another site in a new tab
+pub fn external_button(href: &str, look: Look, size: Size, extra: &str, content: Markup) -> Markup {
+    html! {
+        a href=(href) target="_blank" rel="noreferrer" class=(button_class(look, size, extra)) { span class="flex items-center" { (content) } }
+    }
+}
+
 /// A form with one button that posts to one of the page actions
 pub struct ActionButton<'a> {
     pub action: &'a str,

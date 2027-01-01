@@ -31,6 +31,7 @@ mod profile;
 mod pwa;
 mod request_dialog;
 mod requests;
+mod settings_notify;
 mod settings_pages;
 mod titles;
 mod users;
@@ -69,6 +70,30 @@ pub fn router() -> Router<AppRef> {
         .route("/blocklist", get(blocklist::page))
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
+        .route(
+            "/settings",
+            get(settings_pages::main).post(settings_pages::main_post),
+        )
+        .route(
+            "/settings/main",
+            get(settings_pages::main).post(settings_pages::main_post),
+        )
+        .route(
+            "/settings/users",
+            get(settings_pages::users).post(settings_pages::users_post),
+        )
+        .route(
+            "/settings/network",
+            get(settings_pages::network).post(settings_pages::network_post),
+        )
+        .route(
+            "/settings/notifications/{agent}",
+            get(settings_notify::agent).post(settings_notify::agent_post),
+        )
+        .route(
+            "/settings/metadata",
+            get(settings_pages::metadata).post(settings_pages::metadata_post),
+        )
         .route("/profile", get(profile::my_profile))
         .route("/users/{id}", get(profile::user_profile))
         .route(
@@ -225,28 +250,13 @@ const NOT_YET: &[&str] = &[
     "/requests/books",
     "/resetpassword",
     "/resetpassword/{guid}",
-    "/settings",
     "/settings/about",
     "/settings/books",
     "/settings/jellyfin",
     "/settings/jobs",
     "/settings/logs",
-    "/settings/main",
-    "/settings/metadata",
-    "/settings/network",
-    "/settings/notifications/discord",
-    "/settings/notifications/email",
-    "/settings/notifications/gotify",
-    "/settings/notifications/ntfy",
-    "/settings/notifications/pushbullet",
-    "/settings/notifications/pushover",
-    "/settings/notifications/slack",
-    "/settings/notifications/telegram",
-    "/settings/notifications/webhook",
-    "/settings/notifications/webpush",
     "/settings/plex",
     "/settings/services",
-    "/settings/users",
 ];
 
 /// Where the lists of sections send their choice when there is no script
