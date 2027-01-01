@@ -137,7 +137,7 @@ fn with_pages(ctx: &Ctx, pages: i64) -> String {
 
 /// A list page: the heading, the cards, and "Load More". When seerr.js asks
 /// for the next page it gets only that page's cards.
-async fn list_page(
+pub async fn list_page(
     ctx: &Ctx,
     title: &str,
     header: Markup,

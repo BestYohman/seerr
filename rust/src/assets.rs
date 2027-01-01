@@ -19,6 +19,13 @@ struct Assets;
 #[folder = "../public"]
 struct Public;
 
+/// Seerr's own pictures, such as the logos of other sites
+#[derive(RustEmbed)]
+#[folder = "../src/assets"]
+#[include = "*.svg"]
+#[include = "**/*.svg"]
+struct AppAssets;
+
 fn serve(file: rust_embed::EmbeddedFile, name: &str, headers: &HeaderMap, cache: &str) -> Response {
     let etag = format!(
         "\"{}\"",
@@ -45,6 +52,12 @@ fn serve(file: rust_embed::EmbeddedFile, name: &str, headers: &HeaderMap, cache:
 }
 
 pub async fn asset(Path(name): Path<String>, headers: HeaderMap) -> Response {
+    if let Some(inner) = name.strip_prefix("app/") {
+        return match AppAssets::get(inner) {
+            Some(file) => serve(file, inner, &headers, "public, max-age=86400"),
+            None => StatusCode::NOT_FOUND.into_response(),
+        };
+    }
     match Assets::get(&name) {
         // The pages ask for them with the version, so they can be kept a long time
         Some(file) => serve(file, &name, &headers, "public, max-age=31536000, immutable"),
@@ -76,5 +89,7 @@ mod tests {
         assert!(Assets::get("seerr.js").is_some());
         assert!(Public::get("logo_full.svg").is_some());
         assert!(Public::get("site.webmanifest").is_some());
+        assert!(AppAssets::get("services/imdb.svg").is_some());
+        assert!(AppAssets::get("rt_fresh.svg").is_some());
     }
 }

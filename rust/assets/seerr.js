@@ -84,8 +84,321 @@
         });
       } else if (fmt === 'time') {
         el.textContent = d.toLocaleTimeString(lang);
+      } else if (fmt === 'utcdate') {
+        el.textContent = d.toLocaleDateString(lang, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
       }
     });
+    // Numbers: money in dollars, and days from now ("tomorrow")
+    root.querySelectorAll('data[data-num]').forEach(function (el) {
+      var v = Number(el.getAttribute('value'));
+      var kind = el.getAttribute('data-num');
+      try {
+        if (kind === 'usd') {
+          el.textContent = new Intl.NumberFormat(lang, {
+            style: 'currency',
+            currency: 'USD',
+          }).format(v);
+        } else if (kind === 'days' && Intl.RelativeTimeFormat) {
+          el.textContent = new Intl.RelativeTimeFormat(lang, {
+            numeric: 'auto',
+          }).format(v, 'day');
+        } else if (kind === 'compact') {
+          el.textContent = new Intl.NumberFormat(lang, {
+            notation: 'compact',
+            compactDisplay: 'short',
+            maximumFractionDigits: 1,
+          }).format(v);
+        } else if (kind === 'number') {
+          el.textContent = new Intl.NumberFormat(lang).format(v);
+        }
+      } catch {
+        /* keep the server's text */
+      }
+    });
+    // Names of languages and countries in the page's language
+    if (window.Intl && Intl.DisplayNames) {
+      root.querySelectorAll('[data-display]').forEach(function (el) {
+        try {
+          var name = new Intl.DisplayNames([lang], {
+            type: el.getAttribute('data-display'),
+            fallback: 'none',
+          }).of(el.getAttribute('data-code'));
+          if (name) el.textContent = name;
+        } catch {
+          /* keep the server's text */
+        }
+      });
+    }
+  }
+
+  // Tooltips, as Seerr's: on pointer or keyboard focus
+  var tipBox;
+  function wireTips(root) {
+    root.querySelectorAll('[data-tip]').forEach(function (el) {
+      var show = function () {
+        if (!tipBox) {
+          tipBox = document.createElement('div');
+          tipBox.className =
+            'pointer-events-none fixed z-50 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-sm font-normal text-gray-100 shadow';
+          tipBox.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(tipBox);
+        }
+        tipBox.textContent = el.getAttribute('data-tip');
+        var r = el.getBoundingClientRect();
+        tipBox.style.display = 'block';
+        var top = r.top - tipBox.offsetHeight - 6;
+        tipBox.style.top = (top < 0 ? r.bottom + 6 : top) + 'px';
+        tipBox.style.left =
+          Math.max(
+            4,
+            Math.min(
+              window.innerWidth - tipBox.offsetWidth - 4,
+              r.left + r.width / 2 - tipBox.offsetWidth / 2
+            )
+          ) + 'px';
+      };
+      var hide = function () {
+        if (tipBox) tipBox.style.display = 'none';
+      };
+      el.addEventListener('mouseenter', show);
+      el.addEventListener('mouseleave', hide);
+      el.addEventListener('focusin', show);
+      el.addEventListener('focusout', hide);
+    });
+  }
+
+  // Menus beside buttons close when something else is clicked
+  function wireMenus(root) {
+    root.querySelectorAll('details[data-menu]').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open) return;
+        var first = d.querySelector('a, button');
+        if (first) first.focus();
+      });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    document
+      .querySelectorAll('details[data-menu][open], details[data-confirm][open]')
+      .forEach(function (d) {
+        if (!d.contains(e.target)) d.open = false;
+      });
+  });
+
+  // "Show More" for lists that start short, such as a film's studios
+  function wireShowMore(root) {
+    root.querySelectorAll('button[data-show-more]').forEach(function (b) {
+      var group = b.getAttribute('data-show-more');
+      b.addEventListener('click', function () {
+        var open = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document
+          .querySelectorAll('[data-more="' + group + '"]')
+          .forEach(function (el) {
+            el.classList.toggle('hidden', !open);
+          });
+        var label = b.querySelector('[data-more-label]');
+        if (label)
+          label.textContent = b.getAttribute(
+            open ? 'data-less-text' : 'data-more-text'
+          );
+        b.querySelector('[data-more-icon]').classList.toggle('hidden', open);
+        b.querySelector('[data-less-icon]').classList.toggle('hidden', !open);
+      });
+    });
+  }
+
+  // A long text shown cut short opens fully when clicked (the whole text is
+  // always there for screen readers)
+  function wireClamp(root) {
+    root.querySelectorAll('[data-clamp-toggle]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var p = el.querySelector('p');
+        if (p) p.classList.toggle('line-clamp-6');
+      });
+    });
+  }
+
+  // Backgrounds that change from one picture to the next, as ImageFader
+  function wireFaders(root) {
+    root.querySelectorAll('[data-fader]').forEach(function (f) {
+      var slides = f.children;
+      if (slides.length < 2) return;
+      var i = 0;
+      setInterval(function () {
+        slides[i].classList.replace('opacity-100', 'opacity-0');
+        i = (i + 1) % slides.length;
+        slides[i].classList.replace('opacity-0', 'opacity-100');
+      }, 6000);
+    });
+  }
+
+  // Dialogs: a new server or user fills in the choices that depend on it;
+  // "all" switches turn every open row on or off; a request limit stops more
+  // rows being turned on once it is reached
+  function wireDialogs(root) {
+    root.querySelectorAll('select[data-dialog-refresh]').forEach(function (s) {
+      s.addEventListener('change', function () {
+        var form = s.form;
+        var op = document.createElement('input');
+        op.type = 'hidden';
+        op.name = 'op';
+        op.value = 'refresh';
+        form.appendChild(op);
+        form.submit();
+      });
+    });
+    root.querySelectorAll('[data-quota-left], table').forEach(function (box) {
+      var form = box.closest('form');
+      if (!form || box.getAttribute('data-wired')) return;
+      box.setAttribute('data-wired', '1');
+      var all = form.querySelector(
+        'input[name=allSeasons], input[name=allParts]'
+      );
+      if (!all) return;
+      var rowName = all.name === 'allSeasons' ? 'season' : 'part';
+      var rows = function () {
+        return Array.prototype.filter.call(
+          form.querySelectorAll('input[name=' + rowName + ']'),
+          function (c) {
+            return !c.hasAttribute('data-locked');
+          }
+        );
+      };
+      form
+        .querySelectorAll('input[name=' + rowName + ']:disabled')
+        .forEach(function (c) {
+          c.setAttribute('data-locked', '1');
+        });
+      var quotaBox = form.querySelector('[data-quota-left]');
+      var left = quotaBox
+        ? Number(quotaBox.getAttribute('data-quota-left'))
+        : null;
+      var update = function () {
+        var open = rows();
+        var on = open.filter(function (c) {
+          return c.checked;
+        }).length;
+        all.checked = open.length > 0 && on === open.length;
+        if (left !== null) {
+          open.forEach(function (c) {
+            c.disabled = !c.checked && on >= left;
+            c.parentNode.classList.toggle('opacity-50', c.disabled);
+          });
+        }
+      };
+      all.addEventListener('change', function () {
+        var open = rows();
+        var turnOn = all.checked && (left === null || open.length <= left);
+        open.forEach(function (c) {
+          c.checked = turnOn;
+        });
+        update();
+      });
+      rows().forEach(function (c) {
+        c.addEventListener('change', update);
+      });
+      update();
+    });
+  }
+
+  // Search boxes on list pages look as you type, as Seerr's do
+  function wireLiveSearch(root) {
+    root
+      .querySelectorAll('input[data-search-as-you-type]')
+      .forEach(function (input) {
+        var timer;
+        input.addEventListener('input', function () {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            var form = input.form;
+            var params = new URLSearchParams(new FormData(form));
+            var url = form.action.split('?')[0] + '?' + params.toString();
+            fetch(url, { credentials: 'same-origin' })
+              .then(function (r) {
+                return r.text();
+              })
+              .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var fresh = doc.getElementById('main-content');
+                var main = document.getElementById('main-content');
+                if (!fresh || !main) return;
+                var pos = input.selectionStart;
+                main.innerHTML = fresh.innerHTML;
+                history.replaceState(null, '', url);
+                wire(main);
+                var again = main.querySelector(
+                  'input[data-search-as-you-type]'
+                );
+                if (again) {
+                  again.focus();
+                  try {
+                    again.setSelectionRange(pos, pos);
+                  } catch {
+                    /* not every input has a caret */
+                  }
+                }
+              });
+          }, 500);
+        });
+      });
+  }
+
+  // Parts that load when they open, such as the episodes of a season
+  function wireLazyPanels(root) {
+    root.querySelectorAll('details[data-load]').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open || d.getAttribute('data-loaded')) return;
+        d.setAttribute('data-loaded', '1');
+        var panel = d.querySelector('[data-panel]');
+        fetch(d.getAttribute('data-load'), {
+          credentials: 'same-origin',
+          headers: { 'X-Seerr-Fragment': '1' },
+        })
+          .then(function (r) {
+            return r.text();
+          })
+          .then(function (html) {
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var part = doc.querySelector('[data-season]') || doc.body;
+            panel.innerHTML = '';
+            panel.appendChild(part);
+            wire(panel);
+          })
+          .catch(function () {
+            d.removeAttribute('data-loaded');
+          });
+      });
+    });
+  }
+
+  // Title pages look again every so often while something downloads, and
+  // until it is there after that, as Seerr's do
+  var sawDownload = false;
+  var refreshTimer;
+  function wireRefresh(root) {
+    if (root !== document && root.id !== 'main-content') return;
+    var page = root.querySelector('[data-refresh], [data-processing]');
+    clearTimeout(refreshTimer);
+    if (!page) return;
+    var every = page.getAttribute('data-refresh');
+    if (every) sawDownload = true;
+    var wait = every
+      ? Number(every)
+      : sawDownload && page.getAttribute('data-processing')
+        ? 15000
+        : 0;
+    if (!wait) return;
+    refreshTimer = setTimeout(function () {
+      // Not while something on the page is in use
+      if (document.querySelector('details[open]')) return wireRefresh(root);
+      refresh();
+    }, wait);
   }
 
   // Rows that scroll sideways, moved a screenful at a time with their buttons
@@ -433,6 +746,15 @@
 
   function wire(root) {
     formatTimes(root);
+    wireTips(root);
+    wireMenus(root);
+    wireShowMore(root);
+    wireLazyPanels(root);
+    wireClamp(root);
+    wireDialogs(root);
+    wireLiveSearch(root);
+    wireFaders(root);
+    wireRefresh(root);
     wireDetails(root);
     wirePickers(root);
     wireSliders(root);

@@ -16,13 +16,19 @@ use crate::user::User;
 
 mod actions;
 pub mod badges;
-mod browse;
+mod blocklist;
+pub mod browse;
 pub mod cards;
 mod companies;
 pub mod discover;
 pub mod layout;
 mod login;
+mod manage;
+mod person;
 mod pwa;
+mod request_dialog;
+mod titles;
+pub mod widgets;
 
 pub fn router() -> Router<AppRef> {
     let mut router = Router::new()
@@ -50,6 +56,51 @@ pub fn router() -> Router<AppRef> {
         .route("/profile/watchlist", get(browse::profile_watchlist))
         .route("/users/{id}/watchlist", get(browse::user_watchlist))
         .route("/search", get(browse::search))
+        .route("/movie/{id}", get(titles::movie))
+        .route("/tv/{id}", get(titles::tv))
+        .route("/tv/{id}/season/{number}", get(titles::season))
+        .route("/person/{id}", get(person::person))
+        .route("/blocklist", get(blocklist::page))
+        .route("/movie/{id}/blocklist", get(manage::movie_blocklist))
+        .route("/tv/{id}/blocklist", get(manage::tv_blocklist))
+        .route(
+            "/collection/{id}/blocklist",
+            get(manage::collection_blocklist),
+        )
+        .route(
+            "/movie/{id}/issue",
+            get(manage::movie_issue).post(manage::movie_issue_post),
+        )
+        .route(
+            "/tv/{id}/issue",
+            get(manage::tv_issue).post(manage::tv_issue_post),
+        )
+        .route("/movie/{id}/manage", get(manage::movie_manage))
+        .route("/tv/{id}/manage", get(manage::tv_manage))
+        .route(
+            "/movie/{id}/request",
+            get(request_dialog::movie_get).post(request_dialog::movie_post),
+        )
+        .route(
+            "/tv/{id}/request",
+            get(request_dialog::tv_get).post(request_dialog::tv_post),
+        )
+        .route(
+            "/collection/{id}/request",
+            get(request_dialog::collection_get).post(request_dialog::collection_post),
+        )
+        .route("/collection/{id}", get(person::collection))
+        .route("/movie/{id}/cast", get(titles::movie_cast))
+        .route("/movie/{id}/crew", get(titles::movie_crew))
+        .route(
+            "/movie/{id}/recommendations",
+            get(titles::movie_recommendations),
+        )
+        .route("/movie/{id}/similar", get(titles::movie_similar))
+        .route("/tv/{id}/cast", get(titles::tv_cast))
+        .route("/tv/{id}/crew", get(titles::tv_crew))
+        .route("/tv/{id}/recommendations", get(titles::tv_recommendations))
+        .route("/tv/{id}/similar", get(titles::tv_similar))
         .route("/login", get(login::page))
         .route("/login/local", post(login::local))
         .route("/login/jellyfin", post(login::jellyfin))
@@ -70,18 +121,10 @@ pub fn router() -> Router<AppRef> {
 }
 
 const NOT_YET: &[&str] = &[
-    "/blocklist",
     "/book/{asin}",
     "/books",
-    "/collection/{collectionId}",
     "/issues",
     "/issues/{issueId}",
-    "/movie/{movieId}",
-    "/movie/{movieId}/cast",
-    "/movie/{movieId}/crew",
-    "/movie/{movieId}/recommendations",
-    "/movie/{movieId}/similar",
-    "/person/{personId}",
     "/profile",
     "/profile/settings",
     "/profile/settings/linked-accounts",
@@ -120,11 +163,6 @@ const NOT_YET: &[&str] = &[
     "/settings/plex",
     "/settings/services",
     "/settings/users",
-    "/tv/{tvId}",
-    "/tv/{tvId}/cast",
-    "/tv/{tvId}/crew",
-    "/tv/{tvId}/recommendations",
-    "/tv/{tvId}/similar",
     "/users",
     "/users/{userId}",
     "/users/{userId}/requests",
@@ -285,6 +323,11 @@ impl Ctx {
     }
 
     /// A TMDB picture, through the image cache when that is on (CachedImage)
+    /// Like get, with an address it keeps, for asking several at once
+    pub async fn fetch(&self, path: String) -> Option<serde_json::Value> {
+        self.get(&path).await
+    }
+
     pub fn tmdb_image(&self, size: &str, path: &str) -> String {
         let url = format!("https://image.tmdb.org/t/p/{size}{path}");
         if self.app.settings.bool("/main/cacheImages") {
@@ -360,6 +403,17 @@ impl Ctx {
                 };
                 Err(Redirect::temporary(&target).into_response())
             }
+        }
+    }
+
+    /// useRouteGuard: signed in, and with one of these permissions, or off to
+    /// the Discover page
+    pub fn guard_any(&self, list: &[crate::permissions::Permission]) -> Result<&User, Response> {
+        let user = self.guard()?;
+        if user.has_any(list) {
+            Ok(user)
+        } else {
+            Err(Redirect::temporary("/").into_response())
         }
     }
 

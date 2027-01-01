@@ -158,6 +158,10 @@ pub struct StatusBadge<'a> {
     pub media_type: Option<&'a str>,
     pub plex_url: Option<&'a str>,
     pub service_url: Option<&'a str>,
+    /// One title for each download, for a collection
+    pub titles: Option<&'a [String]>,
+    /// "Partially Blocklisted" in place of "Blocklisted"
+    pub label_override: Option<&'a str>,
 }
 
 /// StatusBadge
@@ -269,13 +273,29 @@ pub fn status_badge(ctx: &Ctx, b: StatusBadge<'_>) -> Markup {
             )
         })
     };
+    // A season pack is one download: Seerr shows it once
+    let one_download = b.media_type == Some("tv")
+        && b.downloads.len() > 1
+        && b.downloads.iter().all(|d| {
+            d["downloadId"].as_str().is_some_and(|id| {
+                !id.is_empty() && Some(id) == b.downloads[0]["downloadId"].as_str()
+            })
+        });
+    let title_at = |i: usize| match b.titles {
+        Some(list) => list.get(i).map(String::as_str).unwrap_or(""),
+        None => b.title,
+    };
     let downloads_detail = || {
         html! {
             @if b.in_progress && !b.downloads.is_empty() {
                 details class="relative inline-block" {
                     summary class="sr-only" { (link_text) }
                     div class="absolute z-50 mt-1 max-h-96 w-96 overflow-y-auto rounded-md bg-gray-800 ring-1 ring-gray-700" {
-                        ul { @for d in b.downloads { li class="border-b border-gray-700 last:border-b-0" { (download_block(ctx, d, b.title, b.is4k)) } } }
+                        @if one_download {
+                            (download_block(ctx, &b.downloads[0], title_at(0), b.is4k))
+                        } @else {
+                            ul { @for (i, d) in b.downloads.iter().enumerate() { li class="border-b border-gray-700 last:border-b-0" { (download_block(ctx, d, title_at(i), b.is4k)) } } }
+                        }
                     }
                 }
             }
@@ -328,7 +348,10 @@ pub fn status_badge(ctx: &Ctx, b: StatusBadge<'_>) -> Markup {
             html! { span title=(link_text) { (badge(BadgeKind::Warning, link.as_deref(), "", html! { (worded("i18n.pending")) })) } }
         }
         status::BLOCKLISTED => {
-            html! { span title=(link_text) { (badge(BadgeKind::Danger, link.as_deref(), "", html! { (worded("i18n.blocklisted")) })) } }
+            html! { span title=(link_text) { (badge(BadgeKind::Danger, link.as_deref(), "", html! { (match b.label_override {
+                Some(l) => if b.is4k { tt!(lang, "components.StatusBadge.status4k", status = l) } else { tt!(lang, "components.StatusBadge.status", status = l) },
+                None => worded("i18n.blocklisted"),
+            }) })) } }
         }
         _ => html! {},
     }

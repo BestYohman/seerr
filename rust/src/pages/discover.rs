@@ -212,6 +212,8 @@ pub fn request_card(ctx: &Ctx, request: &Value, title: Option<&Value>) -> Markup
                 media_type: Some(kind),
                 plex_url: media[if is4k { "mediaUrl4k" } else { "mediaUrl" }].as_str(),
                 service_url: media[if is4k { "serviceUrl4k" } else { "serviceUrl" }].as_str(),
+                titles: None,
+                label_override: None,
             },
         )
     };

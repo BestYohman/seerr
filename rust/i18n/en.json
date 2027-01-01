@@ -6,5 +6,11 @@
   "rust.tryAgain": "Try Again",
   "rust.quickConnect.done": "I Entered the Code",
   "rust.quickConnect.waiting": "Waiting for the code to be entered",
-  "rust.quickConnect.signingIn": "Code accepted. Signing in…"
+  "rust.quickConnect.signingIn": "Code accepted. Signing in…",
+  "rust.expand": "Expand",
+  "rust.season.episodes": "Show the episodes",
+  "rust.season.back": "Back to the series",
+  "rust.dialog.update": "Update Choices",
+  "rust.dialog.allSeasons": "All seasons",
+  "rust.dialog.allMovies": "All movies"
 }

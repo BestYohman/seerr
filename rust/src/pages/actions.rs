@@ -108,6 +108,56 @@ pub async fn action(
                 _ => ("error", plain("components.RequestCard.failedmodify")),
             }
         }
+        "requests-approve" | "requests-decline" => {
+            let verb = name.trim_start_matches("requests-");
+            let calls = field("ids")
+                .split(',')
+                .filter(|i| i.parse::<i64>().is_ok())
+                .map(|i| {
+                    let path = format!("/request/{i}/{verb}");
+                    let ctx = &ctx;
+                    async move { ctx.api("POST", &path, None).await }
+                })
+                .collect::<Vec<_>>();
+            let results = futures::future::join_all(calls).await;
+            if results.iter().all(|(c, _)| (200..300).contains(c)) {
+                ("", String::new())
+            } else {
+                ("error", plain("components.RequestCard.failedmodify"))
+            }
+        }
+        "media-available" => {
+            let is4k = field("is4k") == "true";
+            let mut body = json!({ "is4k": is4k });
+            // A series sends its seasons, leaving out the specials
+            let seasons = field("seasons");
+            if !seasons.is_empty() {
+                let list: Vec<Value> = seasons
+                    .split(',')
+                    .filter_map(|n| n.parse::<i64>().ok())
+                    .filter(|n| *n != 0)
+                    .map(|n| json!({ "seasonNumber": n }))
+                    .collect();
+                body["seasons"] = json!(list);
+            }
+            ctx.api("POST", &format!("/media/{id}/available"), Some(&body))
+                .await;
+            ("", String::new())
+        }
+        "media-remove-file" => {
+            let is4k = field("is4k") == "true";
+            match ctx
+                .api("DELETE", &format!("/media/{id}/file?is4k={is4k}"), None)
+                .await
+                .0
+            {
+                200..=299 | 404 => ("", String::new()),
+                _ => (
+                    "error",
+                    plain("components.ManageSlideOver.removemediaerror"),
+                ),
+            }
+        }
         "request-retry" => match ctx
             .api("POST", &format!("/request/{id}/retry"), None)
             .await
@@ -120,10 +170,13 @@ pub async fn action(
             ctx.api("DELETE", &format!("/request/{id}"), None).await;
             ("", String::new())
         }
-        "request-remove-media" => {
-            ctx.api("DELETE", &format!("/media/{id}"), None).await;
-            ("", String::new())
-        }
+        "request-remove-media" => match ctx.api("DELETE", &format!("/media/{id}"), None).await.0 {
+            200..=299 => ("", String::new()),
+            _ => (
+                "error",
+                plain("components.ManageSlideOver.clearmediadataerror"),
+            ),
+        },
         _ => ("error", String::new()),
     };
     if message.is_empty() {

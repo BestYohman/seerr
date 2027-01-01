@@ -24,3 +24,5 @@ public/*
 # Swagger UI files copied as they are for the Rust version
 rust/swagger/
 rust/target/
+rust/assets/flags.css
+rust/assets/seerr.css
