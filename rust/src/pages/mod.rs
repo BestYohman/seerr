@@ -271,6 +271,14 @@ pub fn router() -> Router<AppRef> {
         .route("/tv/{id}/recommendations", get(titles::tv_recommendations))
         .route("/tv/{id}/similar", get(titles::tv_similar))
         .route("/login", get(login::page))
+        .route(
+            "/resetpassword",
+            get(login::reset_request).post(login::reset_request_post),
+        )
+        .route(
+            "/resetpassword/{guid}",
+            get(login::reset_password).post(login::reset_password_post),
+        )
         .route("/login/local", post(login::local))
         .route("/login/jellyfin", post(login::jellyfin))
         .route("/login/plex", get(login::plex_start))
@@ -289,13 +297,7 @@ pub fn router() -> Router<AppRef> {
     router
 }
 
-const NOT_YET: &[&str] = &[
-    "/book/{asin}",
-    "/books",
-    "/requests/books",
-    "/resetpassword",
-    "/resetpassword/{guid}",
-];
+const NOT_YET: &[&str] = &["/book/{asin}", "/books", "/requests/books"];
 
 /// Where the lists of sections send their choice when there is no script
 async fn go(ctx: Ctx) -> Response {

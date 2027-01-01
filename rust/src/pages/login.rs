@@ -58,7 +58,7 @@ fn language_picker(ctx: &Ctx) -> Markup {
                 }
             }
             button type="submit" class=(ui::button(Kind::Default, Size::Small)) data-hide-with-js {
-                (t!(lang, "components.Login.signin"))
+                (t!(lang, "rust.go"))
             }
         }
     }
@@ -559,4 +559,209 @@ pub async fn set_locale(ctx: Ctx, Form(form): Form<LocaleForm>) -> Response {
         if ctx.viewer.secure { "; Secure" } else { "" }
     );
     see_other(&back, &[cookie])
+}
+
+// ---------------------------------------------------------------- password reset
+
+/// The frame of the password reset pages: logo, heading and a panel
+fn reset_frame(ctx: &Ctx, content: Markup) -> Response {
+    let lang = ctx.lang();
+    let settings = &ctx.app.settings;
+    html(layout::bare(
+        ctx,
+        &tt!(lang, "components.ResetPassword.passwordreset"),
+        html! {
+            main class="relative flex min-h-screen flex-col bg-gray-900 py-14" {
+                div class="absolute right-4 top-4 z-50" { (language_picker(ctx)) }
+                div class="relative z-40 mt-10 flex flex-col items-center px-4 sm:mx-auto sm:w-full sm:max-w-md" {
+                    div class="relative h-48 w-full max-w-full" {
+                        img src="/logo_stacked.svg" alt=(settings.application_title()) class="h-full w-full object-contain";
+                    }
+                    h1 class="mt-12 text-center text-3xl font-extrabold leading-9 text-gray-100" { (t!(lang, "components.ResetPassword.resetpassword")) }
+                }
+                div class="relative z-50 mt-8 sm:mx-auto sm:w-full sm:max-w-md" {
+                    div class="bg-gray-800/50 shadow backdrop-blur-[5px] sm:rounded-lg" {
+                        div class="px-10 py-8" { (content) }
+                    }
+                }
+            }
+        },
+    ))
+}
+
+fn back_to_login(ctx: &Ctx, arrow: bool) -> Markup {
+    let lang = ctx.lang();
+    html! {
+        span class="mt-4 flex justify-center rounded-md shadow-sm" {
+            a href="/login" class=(ui::button(Kind::Ghost, Size::Medium)) {
+                @if arrow { (icons::line(outline::ARROW_LEFT, "")) }
+                span { (t!(lang, "components.ResetPassword.gobacklogin")) }
+            }
+        }
+    }
+}
+
+const FIELD: &str = "form-input-area block w-full min-w-0 flex-1 rounded-md border border-gray-500 bg-gray-700 text-white transition duration-150 ease-in-out sm:text-sm sm:leading-5";
+const LABEL: &str = "my-1 block text-sm font-medium leading-5 text-gray-400 sm:mt-px";
+
+/// /resetpassword: asks for the address to send a recovery link to
+pub async fn reset_request(ctx: Ctx) -> Response {
+    reset_request_page(ctx, None).await
+}
+
+pub async fn reset_request_post(ctx: Ctx, body: String) -> Response {
+    reset_request_page(ctx, Some(body)).await
+}
+
+async fn reset_request_page(ctx: Ctx, body: Option<String>) -> Response {
+    let lang = ctx.lang();
+    let scope = "components.ResetPassword";
+    let mut email = String::new();
+    let mut error = None;
+    if let Some(body) = &body {
+        let sent = super::forms::Sent::parse(body);
+        email = sent.text("email");
+        if email.is_empty() || !super::forms::is_email(&email) {
+            error = Some(tt!(lang, &format!("{scope}.validationemailrequired")));
+        } else {
+            let (code, _) = ctx
+                .api(
+                    "POST",
+                    "/auth/reset-password",
+                    Some(&serde_json::json!({ "email": email })),
+                )
+                .await;
+            if code == 200 {
+                return reset_frame(
+                    &ctx,
+                    html! {
+                        p class="text-md text-gray-300" role="status" { (t!(lang, &format!("{scope}.requestresetlinksuccessmessage"))) }
+                        (back_to_login(&ctx, true))
+                    },
+                );
+            }
+        }
+    }
+    reset_frame(
+        &ctx,
+        html! {
+            form method="post" action="/resetpassword" {
+                (ctx.csrf_field())
+                div {
+                    label for="email" class=(LABEL) { (t!(lang, &format!("{scope}.email"))) }
+                    div class="mb-2 mt-1 sm:col-span-2 sm:mt-0" {
+                        div class="form-input-field" {
+                            input id="email" name="email" type="text" inputmode="email" autocomplete="email" value=(email) class=(FIELD)
+                                aria-invalid=[error.as_ref().map(|_| "true")] aria-describedby=[error.as_ref().map(|_| "email-error")];
+                        }
+                        @if let Some(e) = &error { div class="error" role="alert" id="email-error" { (e) } }
+                    }
+                }
+                div class="mt-4 border-t border-gray-700 pt-5" {
+                    div class="flex justify-end" {
+                        span class="inline-flex rounded-md shadow-sm" {
+                            button type="submit" class=(ui::button(Kind::Primary, Size::Medium)) {
+                                (icons::line(outline::ENVELOPE, ""))
+                                span { (t!(lang, &format!("{scope}.emailresetlink"))) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/// /resetpassword/{guid}: sets a new password from a recovery link
+pub async fn reset_password(
+    ctx: Ctx,
+    axum::extract::Path(guid): axum::extract::Path<String>,
+) -> Response {
+    reset_password_page(ctx, guid, None).await
+}
+
+pub async fn reset_password_post(
+    ctx: Ctx,
+    axum::extract::Path(guid): axum::extract::Path<String>,
+    body: String,
+) -> Response {
+    reset_password_page(ctx, guid, Some(body)).await
+}
+
+async fn reset_password_page(ctx: Ctx, guid: String, body: Option<String>) -> Response {
+    let lang = ctx.lang();
+    let scope = "components.ResetPassword";
+    let (mut e_password, mut e_confirm, mut failed) = (None, None, false);
+    if let Some(body) = &body {
+        let sent = super::forms::Sent::parse(body);
+        let (password, confirm) = (sent.text("password"), sent.text("confirmPassword"));
+        if password.is_empty() {
+            e_password = Some(tt!(lang, &format!("{scope}.validationpasswordrequired")));
+        } else if password.chars().count() < 8 {
+            e_password = Some(tt!(lang, &format!("{scope}.validationpasswordminchars")));
+        }
+        if confirm.is_empty() || confirm != password {
+            e_confirm = Some(tt!(lang, &format!("{scope}.validationpasswordmatch")));
+        }
+        if e_password.is_none() && e_confirm.is_none() {
+            let path = format!("/auth/reset-password/{}", urlencoding::encode(&guid));
+            let (code, _) = ctx
+                .api(
+                    "POST",
+                    &path,
+                    Some(&serde_json::json!({ "password": password })),
+                )
+                .await;
+            if code == 200 {
+                return reset_frame(
+                    &ctx,
+                    html! {
+                        p class="text-md text-gray-300" role="status" { (t!(lang, &format!("{scope}.resetpasswordsuccessmessage"))) }
+                        (back_to_login(&ctx, false))
+                    },
+                );
+            }
+            failed = true;
+        }
+    }
+    let field = |id: &str, label: Markup, error: &Option<String>| {
+        html! {
+            label for=(id) class=(LABEL) { (label) }
+            div class="mb-2 mt-1 sm:col-span-2 sm:mt-0" {
+                div class="form-input-field" {
+                    input id=(id) name=(id) type="password" autocomplete="new-password" class={ (FIELD) " rounded-l-only" }
+                        aria-invalid=[error.as_ref().map(|_| "true")] aria-describedby=[error.as_ref().map(|_| format!("{id}-error"))];
+                    button type="button" class="input-action" aria-label=(tt!(lang, "components.Common.SensitiveInput.show"))
+                        data-reveal=(id) data-show=(tt!(lang, "components.Common.SensitiveInput.show")) data-hide=(tt!(lang, "components.Common.SensitiveInput.hide")) {
+                        span data-eye-closed { (icons::solid(solid::EYE_SLASH, "")) }
+                        span data-eye-open class="hidden" { (icons::solid(solid::EYE, "")) }
+                    }
+                }
+                @if let Some(e) = error { div class="error" role="alert" id={ (id) "-error" } { (e) } }
+            }
+        }
+    };
+    reset_frame(
+        &ctx,
+        html! {
+            @if failed { (ui::error_alert(&t!(lang, "i18n.error"))) }
+            form method="post" action={ "/resetpassword/" (guid) } {
+                (ctx.csrf_field())
+                div {
+                    (field("password", t!(lang, &format!("{scope}.password")), &e_password))
+                    (field("confirmPassword", t!(lang, &format!("{scope}.confirmpassword")), &e_confirm))
+                }
+                div class="mt-4 border-t border-gray-700 pt-5" {
+                    div class="flex justify-end" {
+                        span class="inline-flex rounded-md shadow-sm" {
+                            button type="submit" class=(ui::button(Kind::Primary, Size::Medium)) {
+                                (icons::line(outline::LIFEBUOY, ""))
+                                span { (t!(lang, "i18n.save")) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
