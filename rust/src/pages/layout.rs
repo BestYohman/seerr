@@ -47,6 +47,34 @@ pub fn document(ctx: &Ctx, title: &str, body_class: &str, content: Markup) -> Ma
     }
 }
 
+/// Seerr's UserWarnings: a banner when the profile needs an email address,
+/// opening the Add Email dialog
+fn user_warnings(ctx: &Ctx) -> Markup {
+    let Some(user) = &ctx.viewer.user else {
+        return html! {};
+    };
+    let required = ctx
+        .app
+        .settings
+        .bool("/notifications/agents/email/options/userEmailRequired");
+    if !required || crate::user::looks_like_email(&user.email) || ctx.path == "/add-email" {
+        return html! {};
+    }
+    let lang = ctx.lang();
+    let next = ctx.here();
+    html! {
+        a href={ "/add-email?next=" (crate::gate::js::encode_uri_component(&next)) }
+            class="service-error-banner mb-4 w-full cursor-pointer transition duration-300 hover:border-yellow-400 hover:bg-yellow-500/30" {
+            (icons::line(outline::EXCLAMATION_TRIANGLE, "h-5 w-5 flex-shrink-0"))
+            span class="flex-1 text-left" {
+                span class="font-bold" { (t!(lang, "components.Layout.UserWarnings.profileIncomplete")) }
+                ": " (t!(lang, "components.Layout.UserWarnings.emailRequired"))
+            }
+            (icons::line(outline::CHEVRON_RIGHT, "h-5 w-5 flex-shrink-0"))
+        }
+    }
+}
+
 struct Link {
     href: &'static str,
     message: &'static str,
@@ -404,7 +432,7 @@ pub fn page(ctx: &Ctx, title: &str, content: Markup) -> Markup {
                     }
                     main id="main-content" class="relative top-16 z-0 focus:outline-none" tabindex="-1" {
                         div class="mb-6" {
-                            div class="max-w-8xl mx-auto px-4" { (content) }
+                            div class="max-w-8xl mx-auto px-4" { (user_warnings(ctx)) (content) }
                         }
                     }
                     (toasts(ctx))

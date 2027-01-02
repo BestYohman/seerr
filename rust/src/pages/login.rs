@@ -765,3 +765,107 @@ async fn reset_password_page(ctx: Ctx, guid: String, body: Option<String>) -> Re
         },
     )
 }
+
+/// Seerr's AddEmailModal, opened from the "Profile is incomplete" banner
+pub async fn add_email(ctx: Ctx) -> Response {
+    add_email_page(ctx, None).await
+}
+
+pub async fn add_email_post(ctx: Ctx, body: String) -> Response {
+    add_email_page(ctx, Some(body)).await
+}
+
+async fn add_email_page(mut ctx: Ctx, body: Option<String>) -> Response {
+    let user_id = match ctx.guard() {
+        Ok(u) => u.id,
+        Err(r) => return r,
+    };
+    let lang_owned = ctx.lang().to_string();
+    let lang = lang_owned.as_str();
+    let next = safe_next(ctx.query_param("next").as_deref());
+    let sent = body.as_deref().map(super::forms::Sent::parse);
+    let email = sent.as_ref().map(|s| s.text("email")).unwrap_or_default();
+    let mut error: Option<String> = None;
+    if sent.is_some() {
+        let trimmed = email.trim();
+        if trimmed.is_empty() {
+            error = Some(tt!(lang, "components.Login.validationEmailRequired"));
+        } else if !super::forms::is_email(trimmed) {
+            error = Some(tt!(lang, "components.Login.validationEmailFormat"));
+        } else {
+            let saved = match ctx.get(&format!("/user/{user_id}/settings/main")).await {
+                Some(mut current) => {
+                    current["email"] = serde_json::Value::String(email.clone());
+                    let (status, answer) = ctx
+                        .api(
+                            "POST",
+                            &format!("/user/{user_id}/settings/main"),
+                            Some(&current),
+                        )
+                        .await;
+                    if status < 300 {
+                        Ok(())
+                    } else if answer["message"] == "INVALID_EMAIL" {
+                        Err("components.Login.emailAlreadyTaken")
+                    } else {
+                        Err("components.Login.saveFailed")
+                    }
+                }
+                None => Err("components.Login.saveFailed"),
+            };
+            match saved {
+                Ok(()) => return see_other(&next, &[]),
+                Err(key) => {
+                    ctx.flash = Some(super::Flash {
+                        appearance: "error".into(),
+                        message: tt!(lang, key),
+                        more: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
+    let title = tt!(lang, "components.Login.title");
+    let body = html! {
+        p { (t!(lang, "components.Login.description")) }
+        label for="email" class="text-label" { (t!(lang, "components.Login.email")) }
+        div class="mb-2 mt-1 sm:col-span-2 sm:mt-0" {
+            div class="flex rounded-md shadow-sm" {
+                input id="email" name="email" type="text" value=(email) autocomplete="email" required
+                    placeholder=(tt!(lang, "components.Login.email"))
+                    aria-invalid=[error.is_some().then_some("true")]
+                    aria-describedby=[error.is_some().then_some("email-error")];
+            }
+            (super::forms::error("email", error.as_deref()))
+        }
+    };
+    let dialog = super::widgets::Dialog {
+        title: Some(title.clone()),
+        subtitle: None,
+        backdrop: None,
+        action: ctx.here(),
+        body,
+        ok: Some(super::widgets::DialogButton {
+            text: tt!(lang, "components.Login.save"),
+            look: super::widgets::Look::Primary,
+            op: Some("save"),
+            href: None,
+            disabled: false,
+        }),
+        secondary: None,
+        tertiary: None,
+        cancel: Some(super::widgets::DialogButton {
+            text: tt!(lang, "i18n.cancel"),
+            look: super::widgets::Look::Default,
+            op: None,
+            href: Some(next.clone()),
+            disabled: false,
+        }),
+        multipart: false,
+    };
+    ctx.render(layout::page(
+        &ctx,
+        &title,
+        super::widgets::dialog(&ctx, dialog),
+    ))
+}

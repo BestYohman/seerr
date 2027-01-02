@@ -282,6 +282,10 @@ pub fn router() -> Router<AppRef> {
         .route("/tv/{id}/similar", get(titles::tv_similar))
         .route("/login", get(login::page))
         .route(
+            "/add-email",
+            get(login::add_email).post(login::add_email_post),
+        )
+        .route(
             "/resetpassword",
             get(login::reset_request).post(login::reset_request_post),
         )
