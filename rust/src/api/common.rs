@@ -170,14 +170,12 @@ pub async fn related_media(
             r#"SELECT DISTINCT "mediaId" FROM "media_request" WHERE "mediaId" IN ({}) AND "status" IN (1, 2)"#,
             placeholders(1, ids.len())
         );
-        let mut q = sqlx::query_scalar::<_, i64>(&sql);
-        for v in &ids {
-            q = q.bind(v.as_i64());
-        }
-        q.fetch_all(&app.db)
+        app.db
+            .rows(&sql, &ids)
             .await
             .unwrap_or_default()
             .into_iter()
+            .filter_map(|r| r.get("mediaId").and_then(Value::as_i64))
             .collect()
     } else {
         HashSet::new()

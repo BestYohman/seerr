@@ -1,13 +1,25 @@
-//! Seerr's own SQLite database, in config/db/db.sqlite3. A new one gets exactly the
-//! tables Seerr's last migration makes, so the original can open it too.
+//! Seerr's database: SQLite in config/db/db.sqlite3, or PostgreSQL with
+//! DB_TYPE=postgres. A new SQLite one gets exactly the tables Seerr's last
+//! migration makes, so the original can open it too; older ones get Seerr's
+//! migrations, as TypeORM runs them.
 
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
 use anyhow::Result;
+use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use sqlx::{Row, SqlitePool};
+
+mod postgres;
+mod query;
+
+pub use query::{Db, Row};
+
+/// DB_TYPE=postgres
+pub fn postgres_wanted() -> bool {
+    postgres::wanted()
+}
 
 const SCHEMA: &str = include_str!("db/schema.sql");
 
@@ -36,14 +48,20 @@ pub const JELLYSEERR_MIGRATIONS: [(i64, &str); 12] = [
 pub struct Migration {
     pub name: &'static str,
     pub timestamp: i64,
-    sql: &'static str,
+    pub(crate) sql: &'static str,
 }
 
 /// Seerr's migrations in order, and the Overseerr merge's own one
 pub fn migrations() -> (Vec<Migration>, Migration) {
+    let (list, merge) = parse_migrations(MIGRATIONS);
+    (list, merge.expect("the merge migration is in the file"))
+}
+
+/// The sections of a migrations file: `-- @migration Name` or `-- @merge Name`
+fn parse_migrations(text: &'static str) -> (Vec<Migration>, Option<Migration>) {
     let mut list = Vec::new();
     let mut merge = None;
-    let mut rest = MIGRATIONS;
+    let mut rest = text;
     while let Some(start) = rest.find("-- @") {
         let after = &rest[start + 4..];
         let line_end = after.find('\n').unwrap_or(after.len());
@@ -67,11 +85,11 @@ pub fn migrations() -> (Vec<Migration>, Migration) {
         }
         rest = &after[body_start + body_len..];
     }
-    (list, merge.expect("the merge migration is in the file"))
+    (list, merge)
 }
 
-/// Opens the database file without preparing it, for the Overseerr merge
-pub async fn connect(config: &Path) -> Result<Db> {
+/// Opens the SQLite file without preparing it, for the Overseerr merge
+pub async fn connect(config: &Path) -> Result<SqlitePool> {
     let folder = config.join("db");
     tokio::fs::create_dir_all(&folder).await?;
     let options = SqliteConnectOptions::from_str(&format!(
@@ -88,8 +106,8 @@ pub async fn connect(config: &Path) -> Result<Db> {
         .await?)
 }
 
-/// Whether the database has Seerr's migrations table (a new one has nothing)
-pub async fn has_migrations_table(db: &Db) -> Result<bool> {
+/// Whether the SQLite file has Seerr's migrations table (a new one has nothing)
+pub async fn has_migrations_table(db: &SqlitePool) -> Result<bool> {
     Ok(
         sqlx::query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migrations'")
             .fetch_optional(db)
@@ -101,7 +119,7 @@ pub async fn has_migrations_table(db: &Db) -> Result<bool> {
 /// Runs the migrations of `list` the database hasn't had, as Seerr does at
 /// startup: foreign keys off, all of them in one transaction (TypeORM's
 /// default), each recorded in the migrations table. Returns how many ran.
-pub async fn run_pending(db: &Db, list: &[&Migration]) -> Result<usize> {
+pub async fn run_pending(db: &SqlitePool, list: &[&Migration]) -> Result<usize> {
     let mut conn = db.acquire().await?;
     sqlx::raw_sql(r#"CREATE TABLE IF NOT EXISTS "migrations" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "timestamp" bigint NOT NULL, "name" varchar NOT NULL)"#)
         .execute(&mut *conn)
@@ -157,9 +175,13 @@ pub async fn run_pending(db: &Db, list: &[&Migration]) -> Result<usize> {
 /// The newest of Seerr's database migrations this version knows
 pub const LAST_MIGRATION: &str = "AddBooks1797537600000";
 
-pub type Db = SqlitePool;
-
+/// Opens the database Seerr is set to use and brings it up to date
 pub async fn open(config: &Path) -> Result<Db> {
+    if postgres::wanted() {
+        let pool = postgres::connect().await?;
+        postgres::prepare(&pool).await?;
+        return Ok(Db::Postgres(pool));
+    }
     let folder = config.join("db");
     tokio::fs::create_dir_all(&folder).await?;
     let options = SqliteConnectOptions::from_str(&format!(
@@ -170,12 +192,17 @@ pub async fn open(config: &Path) -> Result<Db> {
     .journal_mode(SqliteJournalMode::Wal)
     .foreign_keys(true)
     .busy_timeout(Duration::from_secs(10));
+    let options = if postgres::bool_env("DB_LOG_QUERIES", false) {
+        sqlx::ConnectOptions::log_statements(options, log::LevelFilter::Info)
+    } else {
+        sqlx::ConnectOptions::log_statements(options, log::LevelFilter::Off)
+    };
     let db = SqlitePoolOptions::new()
         .max_connections(8)
         .connect_with(options)
         .await?;
     prepare(&db).await?;
-    Ok(db)
+    Ok(Db::Sqlite(db))
 }
 
 /// A database that lives in memory, for tests
@@ -190,10 +217,10 @@ pub async fn memory() -> Db {
         .await
         .unwrap();
     prepare(&db).await.unwrap();
-    db
+    Db::Sqlite(db)
 }
 
-async fn prepare(db: &Db) -> Result<()> {
+async fn prepare(db: &SqlitePool) -> Result<()> {
     if !has_migrations_table(db).await? {
         sqlx::raw_sql(SCHEMA).execute(db).await?;
         tracing::info!("Created a new database");
@@ -210,12 +237,16 @@ async fn prepare(db: &Db) -> Result<()> {
         );
     }
 
-    let applied: Vec<String> = sqlx::query("SELECT name FROM migrations ORDER BY id")
+    let applied: Vec<String> = sqlx::query_scalar("SELECT name FROM migrations ORDER BY id")
         .fetch_all(db)
-        .await?
-        .iter()
-        .map(|r| r.get("name"))
-        .collect();
+        .await?;
+    warn_if_newer(&applied, &list);
+    Ok(())
+}
+
+/// A database from a newer version of Seerr: it works, but may have more than
+/// this version reads
+fn warn_if_newer(applied: &[String], list: &[Migration]) {
     // Only those after the last one this version knows: Overseerr's own and the
     // merge's are older and expected
     let last = list.iter().map(|m| m.timestamp).max().unwrap_or(0);
@@ -230,7 +261,6 @@ async fn prepare(db: &Db) -> Result<()> {
             "The database has changes from a newer version of Seerr. Some of them may not be used."
         );
     }
-    Ok(())
 }
 
 /// Time as Seerr stores it in SQLite: `2026-12-17 21:04:46.000`
@@ -273,7 +303,7 @@ mod tests {
 
     #[tokio::test]
     async fn new_database_matches_seerr() {
-        let db = memory().await;
+        let db = pool(memory().await);
         let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM migrations")
             .fetch_one(&db)
             .await
@@ -282,7 +312,14 @@ mod tests {
         prepare(&db).await.unwrap();
     }
 
-    async fn tables(db: &Db) -> Vec<(String, String)> {
+    fn pool(db: Db) -> SqlitePool {
+        match db {
+            Db::Sqlite(p) => p,
+            Db::Postgres(_) => unreachable!("tests use SQLite"),
+        }
+    }
+
+    async fn tables(db: &SqlitePool) -> Vec<(String, String)> {
         let rows: Vec<(String, Option<String>)> = sqlx::query_as(
             "SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name",
         )
@@ -312,7 +349,7 @@ mod tests {
         let all: Vec<&Migration> = list.iter().collect();
         assert_eq!(run_pending(&old, &all).await.unwrap(), 58);
         assert_eq!(run_pending(&old, &all).await.unwrap(), 0);
-        assert_eq!(tables(&old).await, tables(&memory().await).await);
+        assert_eq!(tables(&old).await, tables(&pool(memory().await)).await);
     }
 
     #[test]

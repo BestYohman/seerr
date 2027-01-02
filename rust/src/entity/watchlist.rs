@@ -5,9 +5,8 @@ use serde_json::{Map, Value};
 
 use super::{entity, to_json};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct Watchlist {
     pub id: i64,
     pub rating_key: String,

@@ -6,13 +6,11 @@ use serde_json::{Map, Value, json};
 use super::{entity, to_json};
 use crate::db::Db;
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct DiscoverSlider {
     pub id: i64,
     #[serde(rename = "type")]
-    #[sqlx(rename = "type")]
     pub kind: i64,
     pub order: i64,
     pub is_built_in: bool,

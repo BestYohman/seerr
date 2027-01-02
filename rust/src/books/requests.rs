@@ -310,15 +310,19 @@ pub async fn send_to_listenarr(app: &AppRef, request_id: i64) {
     if let Err(e) = result {
         let reason = describe_failure(&e);
         tracing::error!(error = %reason, request_id, "Could not send the audiobook request to Listenarr");
-        let updated = sqlx::query(r#"UPDATE "book_request" SET "status" = $1, "failureReason" = $2, "updatedAt" = $3 WHERE "id" = $4 AND "status" = $5"#)
-            .bind(RequestStatus::Failed as i64)
-            .bind(&reason)
-            .bind(crate::db::now())
-            .bind(request.id)
-            .bind(RequestStatus::Approved as i64)
-            .execute(&app.db)
+        let updated = app
+            .db
+            .execute(
+                r#"UPDATE "book_request" SET "status" = $1, "failureReason" = $2, "updatedAt" = $3 WHERE "id" = $4 AND "status" = $5"#,
+                &[
+                    json!(RequestStatus::Failed as i64),
+                    json!(reason),
+                    json!(crate::db::now()),
+                    json!(request.id),
+                    json!(RequestStatus::Approved as i64),
+                ],
+            )
             .await
-            .map(|r| r.rows_affected())
             .unwrap_or(0);
         if updated > 0 {
             reset_unwanted_book(app, &mut book).await;

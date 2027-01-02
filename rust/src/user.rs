@@ -1,8 +1,6 @@
 //! People who can sign in, in Seerr's `user` and `user_settings` tables.
 
 use serde_json::{Map, Value, json};
-use sqlx::Row;
-use sqlx::sqlite::SqliteRow;
 
 use crate::db::{self, Db};
 use crate::permissions::{self, Permission};
@@ -67,56 +65,96 @@ pub struct UserSettings {
     pub notification_types: Option<String>,
 }
 
-fn from_row(r: &SqliteRow) -> User {
+/// Reading a row's columns by their kind
+trait Columns {
+    fn text(&self, k: &str) -> String;
+    fn opt_text(&self, k: &str) -> Option<String>;
+    fn int(&self, k: &str) -> i64;
+    fn opt_int(&self, k: &str) -> Option<i64>;
+    fn opt_bool(&self, k: &str) -> Option<bool>;
+}
+
+impl Columns for db::Row {
+    fn text(&self, k: &str) -> String {
+        self.opt_text(k).unwrap_or_default()
+    }
+    fn opt_text(&self, k: &str) -> Option<String> {
+        match self.get(k)? {
+            Value::String(s) => Some(s.clone()),
+            Value::Null => None,
+            other => Some(other.to_string()),
+        }
+    }
+    fn int(&self, k: &str) -> i64 {
+        self.opt_int(k).unwrap_or(0)
+    }
+    fn opt_int(&self, k: &str) -> Option<i64> {
+        match self.get(k)? {
+            Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
+            Value::String(s) => s.trim().parse().ok(),
+            Value::Bool(b) => Some(*b as i64),
+            _ => None,
+        }
+    }
+    fn opt_bool(&self, k: &str) -> Option<bool> {
+        match self.get(k)? {
+            Value::Bool(b) => Some(*b),
+            Value::Number(n) => Some(n.as_i64() != Some(0)),
+            _ => None,
+        }
+    }
+}
+
+fn from_row(r: &db::Row) -> User {
     User {
-        id: r.get("id"),
-        email: r.get("email"),
-        username: r.get("username"),
-        plex_id: r.get("plexId"),
-        plex_token: r.get("plexToken"),
-        permissions: r.get("permissions"),
-        avatar: r.get("avatar"),
-        created_at: r.get("createdAt"),
-        updated_at: r.get("updatedAt"),
-        password: r.get("password"),
-        user_type: r.get("userType"),
-        plex_username: r.get("plexUsername"),
-        reset_password_guid: r.get("resetPasswordGuid"),
-        recovery_link_expiration_date: r.get("recoveryLinkExpirationDate"),
-        movie_quota_limit: r.get("movieQuotaLimit"),
-        movie_quota_days: r.get("movieQuotaDays"),
-        tv_quota_limit: r.get("tvQuotaLimit"),
-        tv_quota_days: r.get("tvQuotaDays"),
-        jellyfin_username: r.get("jellyfinUsername"),
-        jellyfin_auth_token: r.get("jellyfinAuthToken"),
-        jellyfin_user_id: r.get("jellyfinUserId"),
-        jellyfin_device_id: r.get("jellyfinDeviceId"),
-        avatar_etag: r.get("avatarETag"),
-        avatar_version: r.get("avatarVersion"),
+        id: r.int("id"),
+        email: r.text("email"),
+        username: r.opt_text("username"),
+        plex_id: r.opt_int("plexId"),
+        plex_token: r.opt_text("plexToken"),
+        permissions: r.int("permissions"),
+        avatar: r.text("avatar"),
+        created_at: r.text("createdAt"),
+        updated_at: r.text("updatedAt"),
+        password: r.opt_text("password"),
+        user_type: r.int("userType"),
+        plex_username: r.opt_text("plexUsername"),
+        reset_password_guid: r.opt_text("resetPasswordGuid"),
+        recovery_link_expiration_date: r.opt_text("recoveryLinkExpirationDate"),
+        movie_quota_limit: r.opt_int("movieQuotaLimit"),
+        movie_quota_days: r.opt_int("movieQuotaDays"),
+        tv_quota_limit: r.opt_int("tvQuotaLimit"),
+        tv_quota_days: r.opt_int("tvQuotaDays"),
+        jellyfin_username: r.opt_text("jellyfinUsername"),
+        jellyfin_auth_token: r.opt_text("jellyfinAuthToken"),
+        jellyfin_user_id: r.opt_text("jellyfinUserId"),
+        jellyfin_device_id: r.opt_text("jellyfinDeviceId"),
+        avatar_etag: r.opt_text("avatarETag"),
+        avatar_version: r.opt_text("avatarVersion"),
         settings: None,
         request_count: 0,
     }
 }
 
-fn settings_from_row(r: &SqliteRow) -> UserSettings {
+fn settings_from_row(r: &db::Row) -> UserSettings {
     UserSettings {
-        id: r.get("id"),
-        locale: r.get("locale"),
-        discover_region: r.get("discoverRegion"),
-        streaming_region: r.get("streamingRegion"),
-        original_language: r.get("originalLanguage"),
-        pgp_key: r.get("pgpKey"),
-        discord_ids: r.get("discordIds"),
-        pushbullet_access_token: r.get("pushbulletAccessToken"),
-        pushover_application_token: r.get("pushoverApplicationToken"),
-        pushover_user_key: r.get("pushoverUserKey"),
-        pushover_sound: r.get("pushoverSound"),
-        telegram_chat_id: r.get("telegramChatId"),
-        telegram_message_thread_id: r.get("telegramMessageThreadId"),
-        telegram_send_silently: r.get("telegramSendSilently"),
-        watchlist_sync_movies: r.get("watchlistSyncMovies"),
-        watchlist_sync_tv: r.get("watchlistSyncTv"),
-        notification_types: r.get("notificationTypes"),
+        id: r.int("id"),
+        locale: r.text("locale"),
+        discover_region: r.opt_text("discoverRegion"),
+        streaming_region: r.opt_text("streamingRegion"),
+        original_language: r.opt_text("originalLanguage"),
+        pgp_key: r.opt_text("pgpKey"),
+        discord_ids: r.opt_text("discordIds"),
+        pushbullet_access_token: r.opt_text("pushbulletAccessToken"),
+        pushover_application_token: r.opt_text("pushoverApplicationToken"),
+        pushover_user_key: r.opt_text("pushoverUserKey"),
+        pushover_sound: r.opt_text("pushoverSound"),
+        telegram_chat_id: r.opt_text("telegramChatId"),
+        telegram_message_thread_id: r.opt_text("telegramMessageThreadId"),
+        telegram_send_silently: r.opt_bool("telegramSendSilently"),
+        watchlist_sync_movies: r.opt_bool("watchlistSyncMovies"),
+        watchlist_sync_tv: r.opt_bool("watchlistSyncTv"),
+        notification_types: r.opt_text("notificationTypes"),
     }
 }
 
@@ -155,12 +193,12 @@ impl User {
 
     /// Seerr looks for a Plex user by id or email
     pub async fn find_by_plex(db: &Db, plex_id: i64, email: &str) -> anyhow::Result<Option<User>> {
-        let row =
-            sqlx::query(r#"SELECT * FROM "user" WHERE "plexId" = $1 OR "email" = $2 LIMIT 1"#)
-                .bind(plex_id)
-                .bind(email.to_lowercase())
-                .fetch_optional(db)
-                .await?;
+        let row = db
+            .row(
+                r#"SELECT * FROM "user" WHERE "plexId" = $1 OR "email" = $2 LIMIT 1"#,
+                &[json!(plex_id), json!(email.to_lowercase())],
+            )
+            .await?;
         Ok(match row {
             Some(r) => Some(Self::with_settings(db, from_row(&r)).await?),
             None => None,
@@ -170,11 +208,7 @@ impl User {
     /// Users matching `rest` (what follows `FROM "user"`: WHERE, ORDER BY, LIMIT), with their settings
     pub async fn list(db: &Db, rest: &str, values: &[Value]) -> anyhow::Result<Vec<User>> {
         let sql = format!(r#"SELECT "user".* FROM "user" {rest}"#);
-        let mut query = sqlx::query(&sql);
-        for v in values {
-            query = crate::entity::bind(query, v);
-        }
-        let rows = query.fetch_all(db).await?;
+        let rows = db.rows(&sql, values).await?;
         let mut users = Vec::with_capacity(rows.len());
         for r in rows {
             users.push(Self::with_settings(db, from_row(&r)).await?);
@@ -184,38 +218,32 @@ impl User {
 
     async fn find_where(db: &Db, condition: &str, value: Value) -> anyhow::Result<Option<User>> {
         let sql = format!(r#"SELECT * FROM "user" WHERE {condition} LIMIT 1"#);
-        let query = sqlx::query(&sql);
-        let query = match value {
-            Value::Number(n) => query.bind(n.as_i64()),
-            Value::String(s) => query.bind(s),
-            _ => query.bind(None::<String>),
-        };
-        Ok(match query.fetch_optional(db).await? {
+        Ok(match db.row(&sql, &[value]).await? {
             Some(r) => Some(Self::with_settings(db, from_row(&r)).await?),
             None => None,
         })
     }
 
     async fn with_settings(db: &Db, mut user: User) -> anyhow::Result<User> {
-        user.request_count = sqlx::query_scalar(
-            r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1"#,
-        )
-        .bind(user.id)
-        .fetch_one(db)
-        .await
-        .unwrap_or(0);
-        user.settings = sqlx::query(r#"SELECT * FROM "user_settings" WHERE "userId" = $1"#)
-            .bind(user.id)
-            .fetch_optional(db)
+        user.request_count = db
+            .count(
+                r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1"#,
+                &[json!(user.id)],
+            )
+            .await
+            .unwrap_or(0);
+        user.settings = db
+            .row(
+                r#"SELECT * FROM "user_settings" WHERE "userId" = $1"#,
+                &[json!(user.id)],
+            )
             .await?
             .map(|r| settings_from_row(&r));
         Ok(user)
     }
 
     pub async fn count(db: &Db) -> anyhow::Result<i64> {
-        Ok(sqlx::query_scalar(r#"SELECT COUNT(*) FROM "user""#)
-            .fetch_one(db)
-            .await?)
+        Ok(db.count(r#"SELECT COUNT(*) FROM "user""#, &[]).await?)
     }
 
     /// Adds the user, or writes every column of an existing one
@@ -226,62 +254,38 @@ impl User {
         }
         self.updated_at = now;
         self.email = self.email.to_lowercase();
-        let exists = self.id > 0
-            && sqlx::query(r#"SELECT 1 FROM "user" WHERE "id" = $1"#)
-                .bind(self.id)
-                .fetch_optional(db)
-                .await?
-                .is_some();
-        let columns = r#""email", "username", "plexId", "plexToken", "permissions", "avatar", "createdAt", "updatedAt", "password", "userType", "plexUsername", "resetPasswordGuid", "recoveryLinkExpirationDate", "movieQuotaLimit", "movieQuotaDays", "tvQuotaLimit", "tvQuotaDays", "jellyfinUsername", "jellyfinAuthToken", "jellyfinUserId", "jellyfinDeviceId", "avatarETag", "avatarVersion""#;
-        let sql = if exists {
-            let sets: Vec<String> = columns
-                .split(", ")
-                .enumerate()
-                .map(|(i, c)| format!("{c} = ${}", i + 1))
-                .collect();
-            format!(r#"UPDATE "user" SET {} WHERE "id" = $24"#, sets.join(", "))
-        } else if self.id > 0 {
-            format!(
-                r#"INSERT INTO "user" ({columns}, "id") VALUES ({}, $24)"#,
-                placeholders(23)
-            )
-        } else {
-            format!(
-                r#"INSERT INTO "user" ({columns}) VALUES ({})"#,
-                placeholders(23)
-            )
-        };
-        let mut query = sqlx::query(&sql)
-            .bind(&self.email)
-            .bind(&self.username)
-            .bind(self.plex_id)
-            .bind(&self.plex_token)
-            .bind(self.permissions)
-            .bind(&self.avatar)
-            .bind(&self.created_at)
-            .bind(&self.updated_at)
-            .bind(&self.password)
-            .bind(self.user_type)
-            .bind(&self.plex_username)
-            .bind(&self.reset_password_guid)
-            .bind(&self.recovery_link_expiration_date)
-            .bind(self.movie_quota_limit)
-            .bind(self.movie_quota_days)
-            .bind(self.tv_quota_limit)
-            .bind(self.tv_quota_days)
-            .bind(&self.jellyfin_username)
-            .bind(&self.jellyfin_auth_token)
-            .bind(&self.jellyfin_user_id)
-            .bind(&self.jellyfin_device_id)
-            .bind(&self.avatar_etag)
-            .bind(&self.avatar_version);
-        if exists || self.id > 0 {
-            query = query.bind(self.id);
-        }
-        let result = query.execute(db).await?;
-        if !exists && self.id == 0 {
-            self.id = result.last_insert_rowid();
-        }
+        let columns: Map<String, Value> = [
+            ("email", json!(self.email)),
+            ("username", opt(&self.username)),
+            ("plexId", opt(&self.plex_id)),
+            ("plexToken", opt(&self.plex_token)),
+            ("permissions", json!(self.permissions)),
+            ("avatar", json!(self.avatar)),
+            ("createdAt", json!(self.created_at)),
+            ("updatedAt", json!(self.updated_at)),
+            ("password", opt(&self.password)),
+            ("userType", json!(self.user_type)),
+            ("plexUsername", opt(&self.plex_username)),
+            ("resetPasswordGuid", opt(&self.reset_password_guid)),
+            (
+                "recoveryLinkExpirationDate",
+                opt(&self.recovery_link_expiration_date),
+            ),
+            ("movieQuotaLimit", opt(&self.movie_quota_limit)),
+            ("movieQuotaDays", opt(&self.movie_quota_days)),
+            ("tvQuotaLimit", opt(&self.tv_quota_limit)),
+            ("tvQuotaDays", opt(&self.tv_quota_days)),
+            ("jellyfinUsername", opt(&self.jellyfin_username)),
+            ("jellyfinAuthToken", opt(&self.jellyfin_auth_token)),
+            ("jellyfinUserId", opt(&self.jellyfin_user_id)),
+            ("jellyfinDeviceId", opt(&self.jellyfin_device_id)),
+            ("avatarETag", opt(&self.avatar_etag)),
+            ("avatarVersion", opt(&self.avatar_version)),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+        self.id = crate::entity::write_columns(db, "user", self.id, &columns).await?;
         Ok(())
     }
 
@@ -290,50 +294,35 @@ impl User {
         let Some(s) = self.settings.as_mut() else {
             return Ok(());
         };
-        let values = (
-            &s.locale,
-            &s.discover_region,
-            &s.streaming_region,
-            &s.original_language,
-            &s.pgp_key,
-            &s.discord_ids,
-            &s.pushbullet_access_token,
-            &s.pushover_application_token,
-            &s.pushover_user_key,
-            &s.pushover_sound,
-            &s.telegram_chat_id,
-            &s.telegram_message_thread_id,
-        );
-        let sql = if s.id > 0 {
-            r#"UPDATE "user_settings" SET "locale" = $1, "discoverRegion" = $2, "streamingRegion" = $3, "originalLanguage" = $4, "pgpKey" = $5, "discordIds" = $6, "pushbulletAccessToken" = $7, "pushoverApplicationToken" = $8, "pushoverUserKey" = $9, "pushoverSound" = $10, "telegramChatId" = $11, "telegramMessageThreadId" = $12, "telegramSendSilently" = $13, "watchlistSyncMovies" = $14, "watchlistSyncTv" = $15, "notificationTypes" = $16, "userId" = $17 WHERE "id" = $18"#
-        } else {
-            r#"INSERT INTO "user_settings" ("locale", "discoverRegion", "streamingRegion", "originalLanguage", "pgpKey", "discordIds", "pushbulletAccessToken", "pushoverApplicationToken", "pushoverUserKey", "pushoverSound", "telegramChatId", "telegramMessageThreadId", "telegramSendSilently", "watchlistSyncMovies", "watchlistSyncTv", "notificationTypes", "userId") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"#
-        };
-        let mut q = sqlx::query(sql)
-            .bind(values.0)
-            .bind(values.1)
-            .bind(values.2)
-            .bind(values.3)
-            .bind(values.4)
-            .bind(values.5)
-            .bind(values.6)
-            .bind(values.7)
-            .bind(values.8)
-            .bind(values.9)
-            .bind(values.10)
-            .bind(values.11)
-            .bind(s.telegram_send_silently)
-            .bind(s.watchlist_sync_movies)
-            .bind(s.watchlist_sync_tv)
-            .bind(&s.notification_types)
-            .bind(self.id);
-        if s.id > 0 {
-            q = q.bind(s.id);
-        }
-        let result = q.execute(db).await?;
-        if s.id == 0 {
-            s.id = result.last_insert_rowid();
-        }
+        let columns: Map<String, Value> = [
+            ("locale", json!(s.locale)),
+            ("discoverRegion", opt(&s.discover_region)),
+            ("streamingRegion", opt(&s.streaming_region)),
+            ("originalLanguage", opt(&s.original_language)),
+            ("pgpKey", opt(&s.pgp_key)),
+            ("discordIds", opt(&s.discord_ids)),
+            ("pushbulletAccessToken", opt(&s.pushbullet_access_token)),
+            (
+                "pushoverApplicationToken",
+                opt(&s.pushover_application_token),
+            ),
+            ("pushoverUserKey", opt(&s.pushover_user_key)),
+            ("pushoverSound", opt(&s.pushover_sound)),
+            ("telegramChatId", opt(&s.telegram_chat_id)),
+            (
+                "telegramMessageThreadId",
+                opt(&s.telegram_message_thread_id),
+            ),
+            ("telegramSendSilently", opt(&s.telegram_send_silently)),
+            ("watchlistSyncMovies", opt(&s.watchlist_sync_movies)),
+            ("watchlistSyncTv", opt(&s.watchlist_sync_tv)),
+            ("notificationTypes", opt(&s.notification_types)),
+            ("userId", json!(self.id)),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+        s.id = crate::entity::write_columns(db, "user_settings", s.id, &columns).await?;
         Ok(())
     }
 

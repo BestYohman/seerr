@@ -574,9 +574,8 @@ pub async fn delete_user(
     for r in &requests {
         remove_request(&app, r).await.map_err(fail)?;
     }
-    sqlx::query(r#"DELETE FROM "user" WHERE "id" = $1"#)
-        .bind(user.id)
-        .execute(&app.db)
+    app.db
+        .execute(r#"DELETE FROM "user" WHERE "id" = $1"#, &[json!(user.id)])
         .await
         .map_err(|e| fail(e.into()))?;
     Ok(Json(user.filtered()))

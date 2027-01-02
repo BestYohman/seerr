@@ -1486,8 +1486,8 @@ pub async fn add_slider(
 
 pub async fn reset_sliders(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<Response> {
     admin(&viewer)?;
-    sqlx::query(r#"DELETE FROM "discover_slider""#)
-        .execute(&app.db)
+    app.db
+        .execute(r#"DELETE FROM "discover_slider""#, &[])
         .await?;
     DiscoverSlider::bootstrap(&app.db).await.map_err(fail)?;
     Ok(StatusCode::NO_CONTENT.into_response())

@@ -251,12 +251,14 @@ pub async fn reset_password_confirm(
             "Password must be at least 8 characters long.",
         ));
     }
-    let row = sqlx::query_scalar::<_, i64>(
-        r#"SELECT "id" FROM "user" WHERE "resetPasswordGuid" = $1 LIMIT 1"#,
-    )
-    .bind(&guid)
-    .fetch_optional(&app.db)
-    .await?;
+    let row = app
+        .db
+        .value(
+            r#"SELECT "id" FROM "user" WHERE "resetPasswordGuid" = $1 LIMIT 1"#,
+            &[json!(guid)],
+        )
+        .await?
+        .and_then(|v| v.as_i64());
     let Some(mut user) = (match row {
         Some(id) => User::find(&app.db, id).await?,
         None => None,

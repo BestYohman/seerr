@@ -14,16 +14,14 @@ pub enum RequestStatus {
     Completed = 5,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct MediaRequest {
     pub id: i64,
     pub status: i64,
     pub created_at: String,
     pub updated_at: String,
     #[serde(rename = "type")]
-    #[sqlx(rename = "type")]
     pub kind: String,
     pub media_id: Option<i64>,
     pub requested_by_id: Option<i64>,

@@ -23,6 +23,28 @@ jobs:
     defaults:
       run:
         working-directory: rust
+    # A Postgres server for the tests that need one (DB_TYPE=postgres)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: seerr
+          POSTGRES_PASSWORD: seerr
+          POSTGRES_DB: seerr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seerr"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SEERR_TEST_POSTGRES: '1'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USER: seerr
+      DB_PASS: seerr
+      DB_NAME: seerr
     steps:
       - uses: actions/checkout@v7.0.1
         with:

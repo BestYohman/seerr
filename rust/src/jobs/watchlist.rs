@@ -104,7 +104,7 @@ async fn sync_user(app: &AppRef, user: &User) {
     if !tmdb_ids.is_empty() {
         let sql = format!(
             r#"SELECT "media".* FROM "media_request" JOIN "media" ON "media"."id" = "media_request"."mediaId"
-               WHERE "media_request"."requestedById" = $1 AND "media_request"."isAutoRequest" = 1 AND "media"."tmdbId" IN ({})"#,
+               WHERE "media_request"."requestedById" = $1 AND "media_request"."isAutoRequest" = true AND "media"."tmdbId" IN ({})"#,
             placeholders(2, tmdb_ids.len())
         );
         let mut values = vec![json!(user.id)];

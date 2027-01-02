@@ -90,58 +90,61 @@ pub async fn create(db: &Db, user_id: i64, secure: bool, strict: bool) -> anyhow
     rand::rng().fill_bytes(&mut bytes);
     let id = URL_SAFE_NO_PAD.encode(bytes);
     let expires = now_ms() + MAX_AGE_MS;
-    sqlx::query(r#"INSERT INTO "session" ("expiredAt", "id", "json") VALUES ($1, $2, $3)"#)
-        .bind(expires)
-        .bind(&id)
-        .bind(session_json(user_id, expires, secure, strict).to_string())
-        .execute(db)
-        .await?;
+    db.execute(
+        r#"INSERT INTO "session" ("expiredAt", "id", "json") VALUES ($1, $2, $3)"#,
+        &[
+            json!(expires),
+            json!(id),
+            json!(session_json(user_id, expires, secure, strict).to_string()),
+        ],
+    )
+    .await?;
     Ok(id)
 }
 
 /// The user a session belongs to, if it is still valid
 pub async fn user_id(db: &Db, id: &str) -> Option<i64> {
-    let (json,): (String,) = sqlx::query_as(
-        r#"SELECT "json" FROM "session" WHERE "id" = $1 AND "expiredAt" > $2 AND "destroyedAt" IS NULL"#,
-    )
-    .bind(id)
-    .bind(now_ms())
-    .fetch_optional(db)
-    .await
-    .ok()??;
-    serde_json::from_str::<Value>(&json).ok()?["userId"].as_i64()
+    let json = db
+        .value(
+            r#"SELECT "json" FROM "session" WHERE "id" = $1 AND "expiredAt" > $2 AND "destroyedAt" IS NULL"#,
+            &[json!(id), json!(now_ms())],
+        )
+        .await
+        .ok()??;
+    serde_json::from_str::<Value>(json.as_str()?).ok()?["userId"].as_i64()
 }
 
 /// Keeps a session going for another 30 days, as Seerr's rolling sessions do.
 /// Written at most once an hour.
 pub async fn touch(db: &Db, id: &str, user_id: i64, secure: bool, strict: bool) -> bool {
     let expires = now_ms() + MAX_AGE_MS;
-    sqlx::query(
+    db.execute(
         r#"UPDATE "session" SET "expiredAt" = $1, "json" = $2 WHERE "id" = $3 AND "expiredAt" < $4"#,
+        &[
+            json!(expires),
+            json!(session_json(user_id, expires, secure, strict).to_string()),
+            json!(id),
+            json!(expires - 60 * 60 * 1000),
+        ],
     )
-    .bind(expires)
-    .bind(session_json(user_id, expires, secure, strict).to_string())
-    .bind(id)
-    .bind(expires - 60 * 60 * 1000)
-    .execute(db)
     .await
-    .is_ok_and(|r| r.rows_affected() > 0)
+    .is_ok_and(|changed| changed > 0)
 }
 
 pub async fn destroy(db: &Db, id: &str) -> anyhow::Result<()> {
-    sqlx::query(r#"DELETE FROM "session" WHERE "id" = $1"#)
-        .bind(id)
-        .execute(db)
+    db.execute(r#"DELETE FROM "session" WHERE "id" = $1"#, &[json!(id)])
         .await?;
     Ok(())
 }
 
 /// Ends every session of a user, for example when their password changes
 pub async fn destroy_for_user(db: &Db, user_id: i64) -> anyhow::Result<()> {
-    sqlx::query(r#"DELETE FROM "session" WHERE json_extract("json", '$.userId') = $1"#)
-        .bind(user_id)
-        .execute(db)
-        .await?;
+    let sql = if db.is_postgres() {
+        r#"DELETE FROM "session" WHERE ("json"::jsonb ->> 'userId') = $1::text"#
+    } else {
+        r#"DELETE FROM "session" WHERE json_extract("json", '$.userId') = $1"#
+    };
+    db.execute(sql, &[json!(user_id)]).await?;
     Ok(())
 }
 

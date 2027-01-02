@@ -18,9 +18,8 @@ pub enum MediaStatus {
     Deleted = 7,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct Media {
     pub id: i64,
     pub media_type: String,

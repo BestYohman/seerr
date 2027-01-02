@@ -126,7 +126,7 @@ pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiRes
     let mut conditions = vec![
         format!(r#"r."status" IN ({statuses})"#),
         format!(
-            r#"((r."is4k" = 0 AND m."status" IN ({media_statuses})) OR (r."is4k" = 1 AND m."status4k" IN ({media_statuses})))"#
+            r#"((r."is4k" = false AND m."status" IN ({media_statuses})) OR (r."is4k" = true AND m."status4k" IN ({media_statuses})))"#
         ),
     ];
     let mut values = Vec::new();
@@ -272,8 +272,8 @@ pub async fn counts(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<Json
         "pending": n(r#"r."status" = 1"#).await.map_err(fail)?,
         "approved": n(r#"r."status" = 2"#).await.map_err(fail)?,
         "declined": n(r#"r."status" = 3"#).await.map_err(fail)?,
-        "processing": n(r#"r."status" = 2 AND ((r."is4k" = 0 AND m."status" != 5) OR (r."is4k" = 1 AND m."status4k" != 5))"#).await.map_err(fail)?,
-        "available": n(r#"r."status" = 2 AND ((r."is4k" = 0 AND m."status" = 5) OR (r."is4k" = 1 AND m."status4k" = 5))"#).await.map_err(fail)?,
+        "processing": n(r#"r."status" = 2 AND ((r."is4k" = false AND m."status" != 5) OR (r."is4k" = true AND m."status4k" != 5))"#).await.map_err(fail)?,
+        "available": n(r#"r."status" = 2 AND ((r."is4k" = false AND m."status" = 5) OR (r."is4k" = true AND m."status4k" = 5))"#).await.map_err(fail)?,
         "completed": n(r#"r."status" = 5"#).await.map_err(fail)?,
     })))
 }

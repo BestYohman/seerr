@@ -4,8 +4,6 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use sqlx::sqlite::{SqliteArguments, SqliteRow};
-use sqlx::{FromRow, Sqlite};
 
 use crate::db::{self, Db};
 
@@ -20,37 +18,25 @@ pub mod push_subscription;
 pub mod season;
 pub mod watchlist;
 
-pub trait Entity:
-    for<'r> FromRow<'r, SqliteRow> + Serialize + DeserializeOwned + Send + Unpin + Clone
-{
+pub trait Entity: Serialize + DeserializeOwned + Send + Unpin + Clone {
     const TABLE: &'static str;
     fn id(&self) -> i64;
     fn set_id(&mut self, id: i64);
 }
 
-type Query<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments<'q>>;
-
-pub fn bind<'q>(query: Query<'q>, value: &Value) -> Query<'q> {
-    match value {
-        Value::Null => query.bind(None::<String>),
-        Value::Bool(b) => query.bind(*b),
-        Value::Number(n) => match n.as_i64() {
-            Some(i) => query.bind(i),
-            None => query.bind(n.as_f64()),
-        },
-        Value::String(s) => query.bind(s.clone()),
-        other => query.bind(other.to_string()),
-    }
+/// A row read as `T` (its fields are the table's columns)
+pub fn from_row<T: Entity>(row: db::Row) -> anyhow::Result<T> {
+    serde_json::from_value(Value::Object(row))
+        .map_err(|e| anyhow::anyhow!("A row of {} could not be read: {e}", T::TABLE))
 }
 
 /// Runs a query with values and reads rows as `T`
 pub async fn select<T: Entity>(db: &Db, sql: &str, values: &[Value]) -> anyhow::Result<Vec<T>> {
-    let mut query = sqlx::query(sql);
-    for v in values {
-        query = bind(query, v);
-    }
-    let rows = query.fetch_all(db).await?;
-    Ok(rows.iter().map(T::from_row).collect::<Result<_, _>>()?)
+    db.rows(sql, values)
+        .await?
+        .into_iter()
+        .map(from_row)
+        .collect()
 }
 
 pub async fn find<T: Entity>(db: &Db, id: i64) -> anyhow::Result<Option<T>> {
@@ -80,6 +66,62 @@ pub async fn find_one<T: Entity>(
     Ok(select::<T>(db, &sql, values).await?.into_iter().next())
 }
 
+/// Writes the columns of a row to its table: an UPDATE when a row with its id
+/// exists, otherwise an INSERT (with the id when it has one). Returns the id.
+pub async fn write_columns(
+    db: &Db,
+    table: &str,
+    id: i64,
+    columns: &Map<String, Value>,
+) -> anyhow::Result<i64> {
+    let exists = id > 0
+        && db
+            .row(
+                &format!(r#"SELECT 1 FROM "{table}" WHERE "id" = $1"#),
+                &[Value::from(id)],
+            )
+            .await?
+            .is_some();
+    let names: Vec<&String> = columns.keys().filter(|k| k.as_str() != "id").collect();
+    let mut values: Vec<Value> = names.iter().map(|n| columns[n.as_str()].clone()).collect();
+    if exists {
+        let sets: Vec<String> = names
+            .iter()
+            .enumerate()
+            .map(|(i, c)| format!(r#""{c}" = ${}"#, i + 1))
+            .collect();
+        values.push(Value::from(id));
+        db.execute(
+            &format!(
+                r#"UPDATE "{table}" SET {} WHERE "id" = ${}"#,
+                sets.join(", "),
+                names.len() + 1
+            ),
+            &values,
+        )
+        .await?;
+        return Ok(id);
+    }
+    let mut cols: Vec<String> = names.iter().map(|c| format!(r#""{c}""#)).collect();
+    let mut marks: Vec<String> = (1..=names.len()).map(|i| format!("${i}")).collect();
+    if id > 0 {
+        cols.push(r#""id""#.into());
+        marks.push(format!("${}", names.len() + 1));
+        values.push(Value::from(id));
+    }
+    let new_id = db
+        .insert(
+            &format!(
+                r#"INSERT INTO "{table}" ({}) VALUES ({})"#,
+                cols.join(", "),
+                marks.join(", ")
+            ),
+            &values,
+        )
+        .await?;
+    Ok(if id > 0 { id } else { new_id })
+}
+
 /// Adds the row, or writes every column of an existing one. Keeps createdAt and
 /// sets updatedAt, as TypeORM does.
 pub async fn save<T: Entity>(db: &Db, row: &mut T) -> anyhow::Result<()> {
@@ -95,52 +137,8 @@ pub async fn save<T: Entity>(db: &Db, row: &mut T) -> anyhow::Result<()> {
     {
         *created = now.clone();
     }
-    let id = row.id();
-    columns.shift_remove("id");
-    let exists = id > 0
-        && sqlx::query(&format!(r#"SELECT 1 FROM "{}" WHERE "id" = $1"#, T::TABLE))
-            .bind(id)
-            .fetch_optional(db)
-            .await?
-            .is_some();
-    let names: Vec<&String> = columns.keys().collect();
-    let sql = if exists {
-        let sets: Vec<String> = names
-            .iter()
-            .enumerate()
-            .map(|(i, c)| format!(r#""{c}" = ${}"#, i + 1))
-            .collect();
-        format!(
-            r#"UPDATE "{}" SET {} WHERE "id" = ${}"#,
-            T::TABLE,
-            sets.join(", "),
-            names.len() + 1
-        )
-    } else {
-        let mut cols: Vec<String> = names.iter().map(|c| format!(r#""{c}""#)).collect();
-        let mut marks: Vec<String> = (1..=names.len()).map(|i| format!("${i}")).collect();
-        if id > 0 {
-            cols.push(r#""id""#.into());
-            marks.push(format!("${}", names.len() + 1));
-        }
-        format!(
-            r#"INSERT INTO "{}" ({}) VALUES ({})"#,
-            T::TABLE,
-            cols.join(", "),
-            marks.join(", ")
-        )
-    };
-    let mut query = sqlx::query(&sql);
-    for v in columns.values() {
-        query = bind(query, v);
-    }
-    if id > 0 {
-        query = query.bind(id);
-    }
-    let result = query.execute(db).await?;
-    if !exists && id <= 0 {
-        row.set_id(result.last_insert_rowid());
-    }
+    let id = write_columns(db, T::TABLE, row.id(), &columns).await?;
+    row.set_id(id);
     // Keep the times in the value too
     let mut written = serde_json::to_value(&*row)?;
     if let Some(u) = columns.get("updatedAt") {
@@ -155,28 +153,16 @@ pub async fn save<T: Entity>(db: &Db, row: &mut T) -> anyhow::Result<()> {
 }
 
 pub async fn delete<T: Entity>(db: &Db, id: i64) -> anyhow::Result<()> {
-    sqlx::query(&format!(r#"DELETE FROM "{}" WHERE "id" = $1"#, T::TABLE))
-        .bind(id)
-        .execute(db)
-        .await?;
+    db.execute(
+        &format!(r#"DELETE FROM "{}" WHERE "id" = $1"#, T::TABLE),
+        &[Value::from(id)],
+    )
+    .await?;
     Ok(())
 }
 
 pub async fn count(db: &Db, sql: &str, values: &[Value]) -> anyhow::Result<i64> {
-    let mut query = sqlx::query_scalar::<_, i64>(sql);
-    for v in values {
-        query = match v {
-            Value::Null => query.bind(None::<String>),
-            Value::Bool(b) => query.bind(*b),
-            Value::Number(n) => match n.as_i64() {
-                Some(i) => query.bind(i),
-                None => query.bind(n.as_f64()),
-            },
-            Value::String(s) => query.bind(s.clone()),
-            other => query.bind(other.to_string()),
-        };
-    }
-    Ok(query.fetch_one(db).await?)
+    Ok(db.count(sql, values).await?)
 }
 
 /// A row as JSON the way Seerr sends it: dates in ISO form, JSON columns parsed

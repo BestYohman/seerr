@@ -97,7 +97,7 @@ pub async fn quota(app: &AppRef, user: &User) -> Value {
         |d: i64| crate::db::format_time(time::OffsetDateTime::now_utc() - time::Duration::days(d));
 
     let movie_used = if movie_limit > 0 {
-        let mut sql = r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1 AND "type" = 'movie' AND "status" != 3 AND "ignoreQuota" = 0"#.to_string();
+        let mut sql = r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1 AND "type" = 'movie' AND "status" != 3 AND "ignoreQuota" = false"#.to_string();
         let mut values = vec![json!(user.id)];
         if movie_days > 0 {
             sql.push_str(r#" AND "createdAt" > $2"#);
@@ -108,7 +108,7 @@ pub async fn quota(app: &AppRef, user: &User) -> Value {
         0
     };
     let tv_used = if tv_limit > 0 {
-        let mut sql = r#"SELECT COUNT(s."id") FROM "season_request" s JOIN "media_request" r ON s."requestId" = r."id" WHERE r."requestedById" = $1 AND r."type" = 'tv' AND r."status" != 3 AND r."ignoreQuota" = 0"#.to_string();
+        let mut sql = r#"SELECT COUNT(s."id") FROM "season_request" s JOIN "media_request" r ON s."requestId" = r."id" WHERE r."requestedById" = $1 AND r."type" = 'tv' AND r."status" != 3 AND r."ignoreQuota" = false"#.to_string();
         let mut values = vec![json!(user.id)];
         if tv_days > 0 {
             sql.push_str(r#" AND r."createdAt" > $2"#);

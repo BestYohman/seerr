@@ -5,9 +5,8 @@ use serde_json::{Map, Value};
 
 use super::{entity, to_json};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct Book {
     pub id: i64,
     pub asin: String,
@@ -39,9 +38,8 @@ impl Book {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct BookRequest {
     pub id: i64,
     pub status: i64,

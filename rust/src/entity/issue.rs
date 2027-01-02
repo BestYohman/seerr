@@ -18,9 +18,8 @@ pub fn type_name(issue_type: i64) -> &'static str {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct Issue {
     pub id: i64,
     pub issue_type: i64,
@@ -45,9 +44,8 @@ impl Issue {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[sqlx(rename_all = "camelCase")]
 pub struct IssueComment {
     pub id: i64,
     pub message: String,

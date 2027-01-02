@@ -7,6 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
+use sqlx::SqlitePool;
 
 use crate::db;
 
@@ -36,9 +37,16 @@ pub async fn check(config: &Path) -> Result<bool> {
         return Ok(false);
     }
 
-    let pool = db::connect(config).await?;
-    let result = merge(&pool, &mut data, &path).await;
-    pool.close().await;
+    // Overseerr only ever kept SQLite; with Postgres only the settings change
+    let pool = if db::postgres_wanted() {
+        None
+    } else {
+        Some(db::connect(config).await?)
+    };
+    let result = merge(pool.as_ref(), &mut data, &path).await;
+    if let Some(pool) = pool {
+        pool.close().await;
+    }
     result?;
     tracing::info!(
         label = "Seerr Migration",
@@ -47,7 +55,14 @@ pub async fn check(config: &Path) -> Result<bool> {
     Ok(true)
 }
 
-async fn merge(pool: &db::Db, data: &mut Value, path: &Path) -> Result<()> {
+async fn merge(pool: Option<&SqlitePool>, data: &mut Value, path: &Path) -> Result<()> {
+    if let Some(pool) = pool {
+        database(pool).await?;
+    }
+    settings(data, path).await
+}
+
+async fn database(pool: &SqlitePool) -> Result<()> {
     if db::has_migrations_table(pool).await? {
         // Marked as done so they don't run on Overseerr's tables
         let values: Vec<String> = db::JELLYSEERR_MIGRATIONS
@@ -118,7 +133,10 @@ async fn merge(pool: &db::Db, data: &mut Value, path: &Path) -> Result<()> {
             return Err(e.into());
         }
     }
+    Ok(())
+}
 
+async fn settings(data: &mut Value, path: &Path) -> Result<()> {
     // Plex, Overseerr's only media server, and Seerr's names for Overseerr's
     data["main"]["mediaServerType"] = json!(1);
     if data["main"]["applicationTitle"] == "Overseerr" {

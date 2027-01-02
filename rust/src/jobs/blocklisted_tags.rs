@@ -221,11 +221,7 @@ async fn apply(app: &AppRef, found: Vec<(String, i64, String, String)>) -> anyho
             r#"DELETE FROM "media" WHERE "id" IN ({})"#,
             crate::entity::placeholders(1, ids.len())
         );
-        let mut q = sqlx::query(&sql);
-        for v in &ids {
-            q = crate::entity::bind(q, v);
-        }
-        q.execute(&app.db).await?;
+        app.db.execute(&sql, &ids).await?;
     }
     for (kind, tmdb_id, title, tag) in found {
         let existing: Option<Blocklist> = find_one(
@@ -241,10 +237,11 @@ async fn apply(app: &AppRef, found: Vec<(String, i64, String, String)>) -> anyho
                     .as_deref()
                     .filter(|t| !t.contains(&format!(",{tag},")))
                 {
-                    sqlx::query(r#"UPDATE "blocklist" SET "blocklistedTags" = $1 WHERE "id" = $2"#)
-                        .bind(format!("{tags}{tag},"))
-                        .bind(entry.id)
-                        .execute(&app.db)
+                    app.db
+                        .execute(
+                            r#"UPDATE "blocklist" SET "blocklistedTags" = $1 WHERE "id" = $2"#,
+                            &[json!(format!("{tags}{tag},")), json!(entry.id)],
+                        )
                         .await?;
                 }
             }

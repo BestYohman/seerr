@@ -348,7 +348,7 @@ Also outside /api/v1:
 - [x] Database migrations for databases from older versions (all 58, recorded from TypeORM and checked against it from every starting point)
 - [x] Overseerr merge: an Overseerr config folder is taken over once, as overseerrMerge.ts does
 - [x] Built-in Discover rows created at startup when missing
-- [ ] PostgreSQL (DB_TYPE=postgres)
+- [x] PostgreSQL (DB_TYPE=postgres): the same DB_* settings (socket, SSL with CA and client certificates, pool size, timeout, query log), Seerr's 23 Postgres migrations as TypeORM runs them; checked against the same data in SQLite
 - [x] Sessions: same cookie and table, work in both versions
 - [x] API key (X-API-Key, X-API-User)
 - [x] Sign-in: local, Plex, Jellyfin, Emby, Quick Connect
