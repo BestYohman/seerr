@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 
 use super::forms::Sent;
 use super::settings_media::{self, Sent2};
+use super::settings_pages;
 use super::widgets::{self, Look, Size};
-use super::{Ctx, html as page_html, layout, see_other};
-use crate::icons::{self, solid};
+use super::{Ctx, flash_cookie, html as page_html, layout, see_other};
+use crate::icons::{self, outline, solid};
 use crate::settings::MediaServerType as M;
 use crate::signin::{self, JellyfinSignIn};
 use crate::{t, tt};
@@ -146,6 +147,9 @@ fn sign_in(
     };
     let err = |k: &str| errors.iter().find(|(f, _)| *f == k).map(|(_, e)| e.clone());
     let ssl = sent.is_some_and(|s| s.checked("useSsl"));
+    // The server was chosen already and the sign-in was lost (another
+    // browser, or the browser was closed): only the account is asked for
+    let again = ctx.app.settings.media_server() != M::NotConfigured;
     let error_box = |k: &str| {
         html! {
             @if let Some(e) = err(k) { div class="error" role="alert" id={ (k) "-error" } { (e) } }
@@ -184,6 +188,9 @@ fn sign_in(
                     input type="hidden" name="op" value="signin";
                     input type="hidden" name="server" value=(name_of(kind));
                     div class="sm:border-t sm:border-gray-800" {
+                        @if again {
+                            p class="mb-4 mt-2 text-sm text-gray-300" { (t!(lang, &format!("{SCOPE}.signinagain"), mediaServerName = server)) }
+                        } @else {
                         div class="flex flex-col sm:flex-row sm:gap-4" {
                             div class="w-full" {
                                 label for="hostname" class="text-label" { (ml("hostname")) }
@@ -231,6 +238,7 @@ fn sign_in(
                             div class="flex rounded-md shadow-sm" { (field("email", "text", mlt("email"), "")) }
                             (error_box("email"))
                         }
+                        }
                         label for="username" class="text-label" { (ml("username")) }
                         div class="mb-2 mt-1 sm:col-span-2 sm:mt-0" {
                             div class="flex rounded-md shadow-sm" { (field("username", "text", mlt("username"), "")) }
@@ -246,8 +254,10 @@ fn sign_in(
                             span class="inline-flex rounded-md shadow-sm" {
                                 button type="submit" class=(widgets::button_class(Look::Primary, Size::Md, "")) { (ml("signin")) }
                             }
-                            span class="inline-flex rounded-md shadow-sm" {
-                                (widgets::link_button("/setup?server=none", Look::Default, Size::Md, "", ml("back")))
+                            @if !again {
+                                span class="inline-flex rounded-md shadow-sm" {
+                                    (widgets::link_button("/setup?server=none", Look::Default, Size::Md, "", ml("back")))
+                                }
                             }
                         }
                     }
@@ -278,7 +288,7 @@ fn current(ctx: &Ctx) -> (i64, M) {
     }
 }
 
-async fn step_body(ctx: &Ctx, step: i64, kind: M, state: &Sent2) -> Markup {
+async fn step_body(ctx: &Ctx, step: i64, kind: M, state: &Sent2, shelf: Option<&Value>) -> Markup {
     let lang = ctx.lang();
     let m = |k: &str| t!(lang, &format!("{SCOPE}.{k}"));
     match step {
@@ -300,10 +310,38 @@ async fn step_body(ctx: &Ctx, step: i64, kind: M, state: &Sent2) -> Markup {
             let complete = data["libraries"]
                 .as_array()
                 .is_some_and(|l| l.iter().any(|x| x["enabled"] == true));
+            // Audiobookshelf, for the audiobooks people already have; turned
+            // on to begin with, until it has been set up
+            let shelf = match shelf {
+                Some(v) => v.clone(),
+                None => {
+                    let mut a = ctx
+                        .get("/settings/books")
+                        .await
+                        .map(|b| b["audiobookshelf"].clone())
+                        .unwrap_or(Value::Null);
+                    if a["url"].as_str().is_none_or(str::is_empty) {
+                        a["enabled"] = json!(true);
+                    }
+                    a
+                }
+            };
             html! {
                 div class="p-2" {
                     @if !(200..300).contains(&code) { (widgets::alert("error", Some(m("librarieserror")), None)) }
                     (section)
+                    form method="post" action="/setup/audiobookshelf" class="mt-10" {
+                        (ctx.csrf_field())
+                        (settings_pages::default_submit("save"))
+                        h2 class="heading" { (m("audiobooks")) }
+                        p class="description" { (m("audiobookshelfsetup")) }
+                        (settings_pages::audiobookshelf_fields(ctx, &shelf, "test"))
+                        div class="mt-4 flex justify-end" {
+                            button type="submit" name="op" value="save" class=(widgets::button_class(Look::Default, Size::Md, "")) {
+                                span class="flex items-center" { (icons::line(outline::ARROW_DOWN_ON_SQUARE, "")) span { (t!(lang, "components.Setup.saveaudiobookshelf")) } }
+                            }
+                        }
+                    }
                     div class="actions" {
                         div class="flex justify-end" {
                             span class="ml-3 inline-flex rounded-md shadow-sm" {
@@ -343,7 +381,7 @@ pub async fn page(ctx: Ctx) -> Response {
     }
     let (step, kind) = current(&ctx);
     let app_data = ctx.get("/status/appdata").await.unwrap_or(Value::Null);
-    let body = step_body(&ctx, step, kind, &Sent2::default()).await;
+    let body = step_body(&ctx, step, kind, &Sent2::default(), None).await;
     frame(&ctx, step, body, &app_data)
 }
 
@@ -367,10 +405,53 @@ pub async fn post(ctx: Ctx, body: String) -> Response {
             see_other("/setup?step=4", &[])
         }
         Some("signin") => {
-            let kind = kind_of(&sent.text("server")).unwrap_or(M::Jellyfin);
+            let configured = ctx.app.settings.media_server();
+            let again = configured != M::NotConfigured;
+            let kind = if again {
+                configured
+            } else {
+                kind_of(&sent.text("server")).unwrap_or(M::Jellyfin)
+            };
             let l = "components.Login";
             let server = if kind == M::Emby { "Emby" } else { "Jellyfin" };
             let mut errors: Vec<(&str, String)> = Vec::new();
+            if again {
+                // Only the account, as on the sign-in page
+                let username = sent.text("username");
+                if username.is_empty() {
+                    errors.push((
+                        "username",
+                        tt!(lang, &format!("{l}.validationusernamerequired")),
+                    ));
+                }
+                let app_data = ctx.get("/status/appdata").await.unwrap_or(Value::Null);
+                if !errors.is_empty() {
+                    return frame(
+                        &ctx,
+                        2,
+                        sign_in(&ctx, kind, Some(&sent), &errors, None),
+                        &app_data,
+                    );
+                }
+                let request = JellyfinSignIn {
+                    username: Some(username.clone()),
+                    password: Some(sent.text("password")),
+                    email: Some(username),
+                    ..Default::default()
+                };
+                return match signin::jellyfin(&ctx.app, request, &ctx.viewer.ip).await {
+                    Ok(user) => super::login::signed_in(&ctx, &user, "/setup").await,
+                    Err(e) => {
+                        let failure = tt!(lang, e.message_id(), mediaServerName = server);
+                        frame(
+                            &ctx,
+                            2,
+                            sign_in(&ctx, kind, Some(&sent), &[], Some(&failure)),
+                            &app_data,
+                        )
+                    }
+                };
+            }
             if sent.text("hostname").is_empty() {
                 errors.push((
                     "hostname",
@@ -463,8 +544,55 @@ pub async fn media(ctx: Ctx, body: String) -> Response {
         Ok(response) => response,
         Err(state) => {
             let app_data = ctx.get("/status/appdata").await.unwrap_or(Value::Null);
-            let body = step_body(&ctx, 3, kind, &state).await;
+            let body = step_body(&ctx, 3, kind, &state, None).await;
             frame(&ctx, 3, body, &app_data)
         }
     }
+}
+
+/// The Audiobookshelf form of the media server step
+pub async fn audiobookshelf(mut ctx: Ctx, body: String) -> Response {
+    if ctx.initialized() {
+        return Redirect::temporary("/").into_response();
+    }
+    if ctx.viewer.user.is_none() || ctx.app.settings.media_server() == M::NotConfigured {
+        return see_other("/setup", &[]);
+    }
+    let lang = ctx.lang().to_string();
+    let sent = Sent::parse(&body);
+    let Some(mut books) = ctx.get("/settings/books").await else {
+        return see_other("/setup", &[]);
+    };
+    let shelf = settings_pages::audiobookshelf_values(&sent, &books["audiobookshelf"]);
+    if sent.get("op") == Some("test") {
+        let (appearance, message) = settings_pages::test_audiobookshelf(&ctx, &shelf).await;
+        ctx.flash = Some(super::Flash {
+            appearance,
+            message,
+            more: Vec::new(),
+        });
+    } else {
+        books["audiobookshelf"] = shelf.clone();
+        let (code, answer) = ctx.api("POST", "/settings/books", Some(&books)).await;
+        if (200..300).contains(&code) {
+            let message = tt!(
+                &lang,
+                "components.Settings.toastServerSaved",
+                name = "Audiobookshelf"
+            );
+            return see_other("/setup", &[flash_cookie("success", &message)]);
+        }
+        ctx.flash = Some(super::Flash {
+            appearance: "error".into(),
+            message: answer["message"]
+                .as_str()
+                .map(str::to_string)
+                .unwrap_or_else(|| tt!(&lang, "components.Settings.SettingsBooks.notsaved")),
+            more: Vec::new(),
+        });
+    }
+    let kind = ctx.app.settings.media_server();
+    let app_data = ctx.get("/status/appdata").await.unwrap_or(Value::Null);
+    let body = step_body(&ctx, 3, kind, &Sent2::default(), Some(&shelf)).await;
+    frame(&ctx, 3, body, &app_data)
 }
