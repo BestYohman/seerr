@@ -319,19 +319,15 @@ pub fn tv_details(s: &Value, media: Option<Value>, on_watchlist: Option<bool>) -
         ("backdropPath", g(s, "backdrop_path")),
         (
             "lastEpisodeToAir",
-            Some(if s["last_episode_to_air"].is_object() {
-                episode(&s["last_episode_to_air"])
-            } else {
-                Value::Null
-            }),
+            s["last_episode_to_air"]
+                .is_object()
+                .then(|| episode(&s["last_episode_to_air"])),
         ),
         (
             "nextEpisodeToAir",
-            Some(if s["next_episode_to_air"].is_object() {
-                episode(&s["next_episode_to_air"])
-            } else {
-                Value::Null
-            }),
+            s["next_episode_to_air"]
+                .is_object()
+                .then(|| episode(&s["next_episode_to_air"])),
         ),
         ("posterPath", g(s, "poster_path")),
         (

@@ -135,11 +135,21 @@ pub async fn regenerate(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<
 
 // Plex
 
+/// The owner, as Seerr's Plex routes look it up
 async fn admin_user(app: &AppRef) -> Result<User, ApiError> {
+    owner(
+        app,
+        json!({ "select": { "id": true, "plexToken": true }, "where": { "id": 1 } }),
+    )
+    .await
+}
+
+/// The owner, failing with TypeORM's message for the lookup Seerr makes there
+async fn owner(app: &AppRef, criteria: Value) -> Result<User, ApiError> {
     User::find(&app.db, 1)
         .await
         .map_err(fail)?
-        .ok_or_else(|| ApiError::message(500, "Could not find any entity of type \"User\""))
+        .ok_or_else(|| ApiError::message(500, crate::error::entity_not_found("User", &criteria)))
 }
 
 fn plex_client(app: &AppRef, plex: &Value, admin: &User) -> Plex {
@@ -413,7 +423,15 @@ fn jellyfin_code(e: &JellyfinError) -> &'static str {
 }
 
 async fn jellyfin_client(app: &AppRef) -> Result<Jellyfin, ApiError> {
-    let owner = admin_user(app).await?;
+    let owner = owner(
+        app,
+        json!({
+            "select": ["id", "jellyfinDeviceId", "jellyfinUserId"],
+            "where": { "id": 1 },
+            "order": { "id": "ASC" },
+        }),
+    )
+    .await?;
     let mut client = Jellyfin::new(
         &app.http,
         &app.settings.jellyfin_host(),

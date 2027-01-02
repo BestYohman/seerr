@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex as StdMutex};
 
 use futures::future::BoxFuture;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 
 use crate::entity::media::{Media, MediaStatus};
@@ -81,14 +81,15 @@ fn season_status(season: &Season, is4k: bool) -> i64 {
 pub async fn quota(app: &AppRef, user: &User) -> Value {
     let defaults = app.settings.value("/main/defaultQuotas");
     let bypass = user.has_any(&[Permission::ManageUsers]);
+    // user ?? default, which can be undefined (and then left out of the answer)
     let limit = |own: Option<i64>, default: &Value| {
         if bypass {
-            0
+            Some(0)
         } else {
-            own.or(default.as_i64()).unwrap_or(0)
+            own.or(default.as_i64())
         }
     };
-    let days = |own: Option<i64>, default: &Value| own.or(default.as_i64()).unwrap_or(0);
+    let days = |own: Option<i64>, default: &Value| own.or(default.as_i64());
     let movie_limit = limit(user.movie_quota_limit, &defaults["movie"]["quotaLimit"]);
     let movie_days = days(user.movie_quota_days, &defaults["movie"]["quotaDays"]);
     let tv_limit = limit(user.tv_quota_limit, &defaults["tv"]["quotaLimit"]);
@@ -96,34 +97,43 @@ pub async fn quota(app: &AppRef, user: &User) -> Value {
     let since =
         |d: i64| crate::db::format_time(time::OffsetDateTime::now_utc() - time::Duration::days(d));
 
-    let movie_used = if movie_limit > 0 {
+    let movie_used = if movie_limit.unwrap_or(0) != 0 {
         let mut sql = r#"SELECT COUNT(*) FROM "media_request" WHERE "requestedById" = $1 AND "type" = 'movie' AND "status" != 3 AND "ignoreQuota" = false"#.to_string();
         let mut values = vec![json!(user.id)];
-        if movie_days > 0 {
+        if let Some(d) = movie_days.filter(|d| *d != 0) {
             sql.push_str(r#" AND "createdAt" > $2"#);
-            values.push(json!(since(movie_days)));
+            values.push(json!(since(d)));
         }
         entity::count(&app.db, &sql, &values).await.unwrap_or(0)
     } else {
         0
     };
-    let tv_used = if tv_limit > 0 {
+    let tv_used = if tv_limit.unwrap_or(0) != 0 {
         let mut sql = r#"SELECT COUNT(s."id") FROM "season_request" s JOIN "media_request" r ON s."requestId" = r."id" WHERE r."requestedById" = $1 AND r."type" = 'tv' AND r."status" != 3 AND r."ignoreQuota" = false"#.to_string();
         let mut values = vec![json!(user.id)];
-        if tv_days > 0 {
+        if let Some(d) = tv_days.filter(|d| *d != 0) {
             sql.push_str(r#" AND r."createdAt" > $2"#);
-            values.push(json!(since(tv_days)));
+            values.push(json!(since(d)));
         }
         entity::count(&app.db, &sql, &values).await.unwrap_or(0)
     } else {
         0
     };
-    let part = |limit: i64, days: i64, used: i64| {
-        let mut p = json!({ "days": days, "limit": limit, "used": used, "restricted": limit > 0 && limit - used <= 0 });
-        if limit > 0 {
-            p["remaining"] = json!((limit - used).max(0));
+    let part = |limit: Option<i64>, days: Option<i64>, used: i64| {
+        let mut p = serde_json::Map::new();
+        if let Some(d) = days {
+            p.insert("days".into(), json!(d));
         }
-        p
+        if let Some(l) = limit {
+            p.insert("limit".into(), json!(l));
+        }
+        p.insert("used".into(), json!(used));
+        let l = limit.unwrap_or(0);
+        if l != 0 {
+            p.insert("remaining".into(), json!((l - used).max(0)));
+        }
+        p.insert("restricted".into(), json!(l != 0 && l - used <= 0));
+        Value::Object(p)
     };
     json!({ "movie": part(movie_limit, movie_days, movie_used), "tv": part(tv_limit, tv_days, tv_used) })
 }
@@ -301,6 +311,19 @@ pub async fn request(
     user: &User,
     auto: bool,
 ) -> Result<MediaRequest, RequestError> {
+    request_and_media(app, body, user, auto)
+        .await
+        .map(|(request, _)| request)
+}
+
+/// A new request, and its media as it was saved with it (before the request
+/// was sent on), which is what Seerr answers with
+pub async fn request_and_media(
+    app: &AppRef,
+    body: RequestBody,
+    user: &User,
+    auto: bool,
+) -> Result<(MediaRequest, Media), RequestError> {
     let lock_user = match body.user_id {
         Some(id)
             if has(
@@ -325,7 +348,7 @@ async fn create(
     body: RequestBody,
     user: &User,
     auto: bool,
-) -> Result<MediaRequest, RequestError> {
+) -> Result<(MediaRequest, Media), RequestError> {
     let managers = [Permission::ManageUsers, Permission::ManageRequests];
     let request_user = match body.user_id {
         Some(_) if !has(&managers, user.permissions, Check::And) => {
@@ -643,8 +666,8 @@ async fn create(
             .await
             .map_err(|e| RequestError::Other(e.to_string()))?;
     }
-    after_insert(app, &request).await;
-    Ok(request)
+    let request = after_insert(app, &request).await;
+    Ok((request, media))
 }
 
 // Notifications
@@ -818,7 +841,7 @@ async fn notify_about(
 // What happens after a request is saved
 
 /// After a new request: send it on, set the media status and tell people
-pub async fn after_insert(app: &AppRef, request: &MediaRequest) {
+pub async fn after_insert(app: &AppRef, request: &MediaRequest) -> MediaRequest {
     let mut r = request.clone();
     send_to_radarr(app, &mut r).await;
     send_to_sonarr(app, &mut r).await;
@@ -835,6 +858,7 @@ pub async fn after_insert(app: &AppRef, request: &MediaRequest) {
             notify_approved_or_declined(app, request, &media, true).await;
         }
     }
+    r
 }
 
 /// Saves a changed request and runs what Seerr runs after an update
@@ -1012,10 +1036,29 @@ async fn user_tag(client: &Servarr, requester: &User) -> Option<i64> {
 async fn unresolved_server(app: &AppRef, request: &mut MediaRequest, service: &str) -> bool {
     let explicit = request.server_id.is_some_and(|s| s >= 0);
     if !explicit {
+        let tier = if request.is4k { "4K " } else { "" };
+        let list = if service == "Radarr" {
+            "/radarr"
+        } else {
+            "/sonarr"
+        };
+        let none = app
+            .settings
+            .value(list)
+            .as_array()
+            .is_none_or(|l| l.is_empty());
+        let message = if none {
+            format!("No {service} server configured, skipping request processing")
+        } else {
+            format!(
+                "There is no default {tier}{service} server configured. Did you set any of your {tier}{service} servers as default?"
+            )
+        };
         tracing::warn!(
-            request_id = request.id,
-            "There is no default {}{service} server to send the request to",
-            if request.is4k { "4K " } else { "" }
+            label = "Media Request",
+            requestId = request.id,
+            mediaId = request.media_id,
+            "{message}"
         );
         return false;
     }
@@ -1654,6 +1697,44 @@ pub async fn request_json(app: &AppRef, request: &MediaRequest) -> Value {
         },
     );
     Value::Object(m)
+}
+
+/// A request as Seerr's lists send it: their queries join the media without its
+/// seasons
+pub fn list_shape(mut j: Value) -> Value {
+    if let Some(media) = j.get_mut("media").and_then(Value::as_object_mut) {
+        media.remove("seasons");
+    }
+    j
+}
+
+/// A new request as Seerr answers with the row it just saved: the media as it
+/// was joined (no seasons), no season count, seasons only on a series request,
+/// and the people's request counts from before this one
+pub fn created_shape(mut j: Value, media: Option<Map<String, Value>>) -> Value {
+    let Some(o) = j.as_object_mut() else {
+        return j;
+    };
+    if let Some(media) = media {
+        o.insert("media".into(), Value::Object(media));
+    }
+    o.remove("seasonCount");
+    if o.get("type").and_then(Value::as_str) == Some("movie") {
+        o.remove("seasons");
+    }
+    if let Some(media) = o.get_mut("media").and_then(Value::as_object_mut) {
+        media.remove("seasons");
+    }
+    let requested_by = o.get("requestedBy").and_then(|u| u["id"].as_i64());
+    for who in ["requestedBy", "modifiedBy"] {
+        if let Some(user) = o.get_mut(who).and_then(Value::as_object_mut)
+            && user.get("id").and_then(Value::as_i64) == requested_by
+            && let Some(n) = user.get("requestCount").and_then(Value::as_i64)
+        {
+            user.insert("requestCount".into(), json!((n - 1).max(0)));
+        }
+    }
+    j
 }
 
 /// Media with its seasons, as Seerr loads it eagerly

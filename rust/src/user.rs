@@ -403,9 +403,14 @@ impl User {
             return self.filtered();
         }
         let mut m = self.columns();
-        if let Some(s) = &self.settings {
-            m.insert("settings".into(), s.json(false));
-        }
+        // Loaded eagerly: null when the user has no settings row
+        m.insert(
+            "settings".into(),
+            self.settings
+                .as_ref()
+                .map(|s| s.json(false))
+                .unwrap_or(Value::Null),
+        );
         Value::Object(m)
     }
 

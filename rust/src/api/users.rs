@@ -117,7 +117,7 @@ pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiRes
             values.push(json!(id_of(id)));
         }
         conditions.push(format!(
-            r#""user"."id" IN ({})"#,
+            r#""user"."id" IN {}"#,
             placeholders(start, include.len())
         ));
     }
@@ -165,7 +165,14 @@ pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiRes
     .map_err(fail)?;
     let show = me.has_permission(Permission::ManageUsers);
     Ok(Json(
-        json!({ "pageInfo": page_info(total, take, skip), "results": users.iter().map(|u| u.filter_json(show)).collect::<Vec<_>>() }),
+        // Seerr's list query does not join the settings
+        json!({ "pageInfo": page_info(total, take, skip), "results": users.iter().map(|u| {
+            let mut j = u.filter_json(show);
+            if let Some(o) = j.as_object_mut() {
+                o.shift_remove("settings");
+            }
+            j
+        }).collect::<Vec<_>>() }),
     ))
 }
 
@@ -226,7 +233,14 @@ pub async fn create(State(app): State<AppRef>, viewer: Viewer, body: Body) -> Ap
     if let Some(p) = generated {
         crate::notify::email::send_generated_password(&app, &user, &p).await;
     }
-    Ok((StatusCode::CREATED, Json(user.filtered())).into_response())
+    // The new row as saved: Seerr works out the display name and request count
+    // only when a user is read
+    let mut out = user.filtered();
+    if let Some(o) = out.as_object_mut() {
+        o.shift_remove("displayName");
+        o.shift_remove("requestCount");
+    }
+    Ok((StatusCode::CREATED, Json(out)).into_response())
 }
 
 /// 16 characters like nanoid's
@@ -463,11 +477,49 @@ pub async fn user_requests(
     .map_err(fail)?;
     let mut results = Vec::new();
     for r in &rows {
-        results.push(request_json(&app, r).await);
+        results.push(crate::requests::list_shape(request_json(&app, r).await));
     }
     Ok(Json(
         json!({ "pageInfo": page_info(total, take, skip), "results": results }),
     ))
+}
+
+/// A user as Seerr's bulk change answers: the saved plain object, so with its
+/// settings and with the columns it never reads back as null. The settings'
+/// tokens are shown masked, as Seerr's other answers do, rather than in full.
+fn bulk_json(user: &User) -> Value {
+    let mut j = user.json();
+    if let Some(o) = j.as_object_mut() {
+        let settings = match &user.settings {
+            Some(s) => {
+                let mut v = s.json(true);
+                for k in [
+                    "pushbulletAccessToken",
+                    "pushoverApplicationToken",
+                    "pushoverUserKey",
+                ] {
+                    if let Some(t) = v.get_mut(k)
+                        && t.as_str().is_some_and(|t| !t.is_empty())
+                    {
+                        *t = json!(MASKED_TOKEN);
+                    }
+                }
+                v
+            }
+            None => Value::Null,
+        };
+        o.insert("settings".into(), settings);
+        for k in [
+            "password",
+            "resetPasswordGuid",
+            "jellyfinDeviceId",
+            "jellyfinAuthToken",
+            "plexToken",
+        ] {
+            o.insert(k.into(), Value::Null);
+        }
+    }
+    j
 }
 
 pub async fn bulk_permissions(
@@ -500,7 +552,7 @@ pub async fn bulk_permissions(
         user.permissions = permissions;
         user.updated_at = crate::db::now();
         user.save(&app.db).await.map_err(fail)?;
-        out.push(user.json());
+        out.push(bulk_json(&user));
     }
     Ok(Json(Value::Array(out)))
 }
@@ -537,15 +589,42 @@ pub async fn update_user(
             "You do not have permission to grant this level of access",
         ));
     }
-    user.username = opt_str(&b["username"]);
+    // Object.assign with what was sent: TypeORM leaves a column alone when its
+    // value is undefined; after saving, a nullable one reads null and the others
+    // stay undefined. The display name is the one worked out when the user was read.
+    // When nothing changes TypeORM writes nothing, and the unsent name stays
+    // undefined in the answer too.
+    let display_name = user.display_name();
+    let username_sent = b.get("username").is_some_and(|v| !v.is_null());
+    let (old_username, old_permissions) = (user.username.clone(), user.permissions);
+    if username_sent {
+        user.username = opt_str(&b["username"]);
+    }
     if let Some(p) = wanted {
         user.permissions = p;
     }
-    user.updated_at = crate::db::now();
-    user.save(&app.db)
-        .await
-        .map_err(|_| ApiError::message(404, "User not found."))?;
-    Ok(Json(user.filtered()))
+    let changed = user.username != old_username || user.permissions != old_permissions;
+    if changed {
+        user.updated_at = crate::db::now();
+        user.save(&app.db)
+            .await
+            .map_err(|_| ApiError::message(404, "User not found."))?;
+    }
+    let mut out = user.filtered();
+    if let Some(o) = out.as_object_mut() {
+        if !username_sent {
+            if changed {
+                o.insert("username".into(), Value::Null);
+            } else {
+                o.shift_remove("username");
+            }
+        }
+        if wanted.is_none() {
+            o.shift_remove("permissions");
+        }
+        o.insert("displayName".into(), json!(display_name));
+    }
+    Ok(Json(out))
 }
 
 pub async fn delete_user(
@@ -588,10 +667,15 @@ pub async fn import_from_plex(
 ) -> ApiResult<Response> {
     viewer.needs(Permission::ManageUsers)?;
     let fail = |e: anyhow::Error| ApiError::message(500, e.to_string());
-    let main = User::find(&app.db, 1)
-        .await
-        .map_err(fail)?
-        .ok_or_else(|| ApiError::message(500, "Could not find any entity of type \"User\""))?;
+    let main = User::find(&app.db, 1).await.map_err(fail)?.ok_or_else(|| {
+        ApiError::message(
+            500,
+            crate::error::entity_not_found(
+                "User",
+                &json!({ "select": { "id": true, "plexToken": true }, "where": { "id": 1 } }),
+            ),
+        )
+    })?;
     let plex = PlexTv::new(&app.http, main.plex_token.as_deref().unwrap_or(""));
     let wanted: Option<Vec<String>> = body.0["plexIds"]
         .as_array()
@@ -654,10 +738,19 @@ pub async fn import_from_jellyfin(
 ) -> ApiResult<Response> {
     viewer.needs(Permission::ManageUsers)?;
     let fail = |e: anyhow::Error| ApiError::message(500, e.to_string());
-    let admin = User::find(&app.db, 1)
-        .await
-        .map_err(fail)?
-        .ok_or_else(|| ApiError::message(500, "Could not find any entity of type \"User\""))?;
+    let admin = User::find(&app.db, 1).await.map_err(fail)?.ok_or_else(|| {
+        ApiError::message(
+            500,
+            crate::error::entity_not_found(
+                "User",
+                &json!({
+                    "where": { "id": 1 },
+                    "select": ["id", "jellyfinDeviceId", "jellyfinUserId"],
+                    "order": { "id": "ASC" },
+                }),
+            ),
+        )
+    })?;
     let mut client = Jellyfin::new(
         &app.http,
         &app.settings.jellyfin_host(),
@@ -749,7 +842,7 @@ pub async fn user_quota(
     let Some(user) = User::find(&app.db, id).await.ok().flatten() else {
         return Err(ApiError::message(
             404,
-            "Could not find any entity of type \"User\"",
+            crate::error::entity_not_found("User", &json!({ "where": { "id": id } })),
         ));
     };
     Ok(Json(quota(&app, &user).await))
@@ -800,7 +893,7 @@ pub async fn user_watch_data(
         let list = placeholders(2, values.len());
         let mut all = vec![json!(kind)];
         all.extend(values);
-        let rows: Vec<Media> = select(&app.db, &format!(r#"SELECT * FROM "media" WHERE "mediaType" = $1 AND ("ratingKey" IN ({list}) OR "ratingKey4k" IN ({list}))"#), &all).await.map_err(fail)?;
+        let rows: Vec<Media> = select(&app.db, &format!(r#"SELECT * FROM "media" WHERE "mediaType" = $1 AND ("ratingKey" IN {list} OR "ratingKey4k" IN {list})"#), &all).await.map_err(fail)?;
         found.extend(rows);
     }
     let position = |m: &Media| {
@@ -852,7 +945,10 @@ pub async fn user_watchlist(
     let Some(user) = User::find(&app.db, id).await? else {
         return Err(ApiError::message(
             500,
-            "Could not find any entity of type \"User\"",
+            crate::error::entity_not_found(
+                "User",
+                &json!({ "where": { "id": id }, "select": ["id", "plexToken"] }),
+            ),
         ));
     };
     let total = count(
@@ -868,11 +964,39 @@ pub async fn user_watchlist(
             &[json!(user.id), json!(PER_PAGE), json!(offset)],
         )
         .await?;
+        // The rows with their person and media, which Seerr loads eagerly
+        let mut results = Vec::with_capacity(rows.len());
+        for w in &rows {
+            let mut j = w.json();
+            let requested_by = match w.requested_by_id {
+                Some(uid) => User::find(&app.db, uid).await.ok().flatten(),
+                None => None,
+            };
+            j.insert(
+                "requestedBy".into(),
+                requested_by.map(|u| u.json()).unwrap_or(Value::Null),
+            );
+            let media = match w.media_id {
+                Some(mid) => crate::entity::find::<crate::entity::media::Media>(&app.db, mid)
+                    .await
+                    .ok()
+                    .flatten(),
+                None => None,
+            };
+            j.insert(
+                "media".into(),
+                match media {
+                    Some(m) => Value::Object(crate::requests::media_json(&app, &m).await),
+                    None => Value::Null,
+                },
+            );
+            results.push(Value::Object(j));
+        }
         return Ok(Json(json!({
             "page": page,
             "totalPages": (total as f64 / PER_PAGE as f64).ceil() as i64,
             "totalResults": total,
-            "results": rows.iter().map(|w| Value::Object(w.json())).collect::<Vec<_>>(),
+            "results": results,
         })));
     }
     let Some(token) = user.plex_token.clone().filter(|t| !t.is_empty()) else {
@@ -950,16 +1074,17 @@ pub async fn get_main(
     m.insert("movieQuotaDays".into(), json!(user.movie_quota_days));
     m.insert("tvQuotaLimit".into(), json!(user.tv_quota_limit));
     m.insert("tvQuotaDays".into(), json!(user.tv_quota_days));
-    m.insert(
-        "globalMovieQuotaDays".into(),
-        q["movie"]["quotaDays"].clone(),
-    );
-    m.insert(
-        "globalMovieQuotaLimit".into(),
-        q["movie"]["quotaLimit"].clone(),
-    );
-    m.insert("globalTvQuotaDays".into(), q["tv"]["quotaDays"].clone());
-    m.insert("globalTvQuotaLimit".into(), q["tv"]["quotaLimit"].clone());
+    // Left out when the settings have no such default (undefined)
+    for (k, v) in [
+        ("globalMovieQuotaDays", &q["movie"]["quotaDays"]),
+        ("globalMovieQuotaLimit", &q["movie"]["quotaLimit"]),
+        ("globalTvQuotaDays", &q["tv"]["quotaDays"]),
+        ("globalTvQuotaLimit", &q["tv"]["quotaLimit"]),
+    ] {
+        if !v.is_null() {
+            m.insert(k.into(), v.clone());
+        }
+    }
     put(
         &mut m,
         "watchlistSyncMovies",
@@ -1397,6 +1522,14 @@ fn put(m: &mut Map<String, Value>, k: &str, v: Value) {
     }
 }
 
+/// A settings column as Seerr's answer has it: null when the row has it empty,
+/// left out when the user has no settings row at all (undefined)
+fn column(m: &mut Map<String, Value>, k: &str, has_row: bool, v: Value) {
+    if has_row {
+        m.insert(k.into(), v);
+    }
+}
+
 pub async fn get_notifications(
     State(app): State<AppRef>,
     viewer: Viewer,
@@ -1413,11 +1546,17 @@ pub async fn get_notifications(
     }
     let a = app.settings.value("/notifications/agents");
     let s = user.settings.as_ref();
+    let row = s.is_some();
     let discord = a["discord"]["enabled"].as_bool() == Some(true)
         && a["discord"]["options"]["enableMentions"].as_bool() == Some(true);
     let mut m = Map::new();
     m.insert("emailEnabled".into(), a["email"]["enabled"].clone());
-    put(&mut m, "pgpKey", json!(s.and_then(|s| s.pgp_key.clone())));
+    column(
+        &mut m,
+        "pgpKey",
+        row,
+        json!(s.and_then(|s| s.pgp_key.clone())),
+    );
     m.insert("discordEnabled".into(), json!(discord));
     m.insert(
         "discordEnabledTypes".into(),
@@ -1447,9 +1586,10 @@ pub async fn get_notifications(
         "pushoverUserKey",
         json!(s.and_then(|s| masked(&s.pushover_user_key))),
     );
-    put(
+    column(
         &mut m,
         "pushoverSound",
+        row,
         json!(s.and_then(|s| s.pushover_sound.clone())),
     );
     m.insert("telegramEnabled".into(), a["telegram"]["enabled"].clone());
@@ -1458,19 +1598,22 @@ pub async fn get_notifications(
         "telegramBotUsername",
         a["telegram"]["options"]["botUsername"].clone(),
     );
-    put(
+    column(
         &mut m,
         "telegramChatId",
+        row,
         json!(s.and_then(|s| s.telegram_chat_id.clone())),
     );
-    put(
+    column(
         &mut m,
         "telegramMessageThreadId",
+        row,
         json!(s.and_then(|s| s.telegram_message_thread_id.clone())),
     );
-    put(
+    column(
         &mut m,
         "telegramSendSilently",
+        row,
         json!(s.and_then(|s| s.telegram_send_silently)),
     );
     m.insert("webPushEnabled".into(), a["webpush"]["enabled"].clone());
@@ -1481,6 +1624,20 @@ pub async fn get_notifications(
     );
     Ok(Json(Value::Object(m)))
 }
+
+/// The notification agents Seerr keeps types for; others are dropped on saving
+const AGENT_KEYS: [&str; 10] = [
+    "discord",
+    "email",
+    "gotify",
+    "ntfy",
+    "pushbullet",
+    "pushover",
+    "slack",
+    "telegram",
+    "webhook",
+    "webpush",
+];
 
 pub async fn post_notifications(
     State(app): State<AppRef>,
@@ -1509,31 +1666,57 @@ pub async fn post_notifications(
         })
         .unwrap_or_default();
     let had_settings = user.settings.is_some();
-    let keep = |new: &Value, old: &Option<String>| match new.as_str() {
-        Some(MASKED_TOKEN) => old.clone(),
-        _ => opt_str(new),
+    // As TypeORM saves what Seerr assigns: a field that was not sent is left as
+    // it is in an existing row (and answered as null); a new row gets NULL
+    let sent = |k: &str| b.get(k).is_some();
+    // A token sent as the mask keeps the old one; one not sent stays undefined
+    let token = |k: &str, old: &Option<String>| -> (bool, Option<String>) {
+        match b.get(k) {
+            Some(Value::String(t)) if t == MASKED_TOKEN => (had_settings, old.clone()),
+            Some(v) => (true, opt_str(v)),
+            None => (false, None),
+        }
     };
+    let mut answered_tokens: Vec<(&str, Option<String>)> = Vec::new();
+    let types_answer;
     {
         let s = settings_or_new(&mut user);
-        s.pgp_key = opt_str(&b["pgpKey"]);
+        if sent("pgpKey") || !had_settings {
+            s.pgp_key = opt_str(&b["pgpKey"]);
+        }
         s.discord_ids = if discord.is_empty() {
             None
         } else {
             Some(serde_json::to_string(&discord).unwrap_or_default())
         };
-        s.pushbullet_access_token = keep(&b["pushbulletAccessToken"], &s.pushbullet_access_token);
-        s.pushover_application_token = keep(
-            &b["pushoverApplicationToken"],
-            &s.pushover_application_token,
-        );
-        s.pushover_user_key = keep(&b["pushoverUserKey"], &s.pushover_user_key);
-        if had_settings {
+        for (k, field) in [
+            ("pushbulletAccessToken", &mut s.pushbullet_access_token),
+            (
+                "pushoverApplicationToken",
+                &mut s.pushover_application_token,
+            ),
+            ("pushoverUserKey", &mut s.pushover_user_key),
+        ] {
+            let (assigned, value) = token(k, field);
+            if assigned || !had_settings {
+                *field = value.clone();
+            }
+            answered_tokens.push((k, if assigned { value } else { None }));
+        }
+        // A new row is made without the sound (Seerr's constructor leaves it out)
+        if had_settings && sent("pushoverSound") {
             s.pushover_sound = opt_str(&b["pushoverSound"]);
         }
-        s.telegram_chat_id = opt_str(&b["telegramChatId"]);
-        s.telegram_message_thread_id = opt_str(&b["telegramMessageThreadId"]);
-        s.telegram_send_silently = b["telegramSendSilently"].as_bool();
-        let merged = if had_settings {
+        if sent("telegramChatId") || !had_settings {
+            s.telegram_chat_id = opt_str(&b["telegramChatId"]);
+        }
+        if sent("telegramMessageThreadId") || !had_settings {
+            s.telegram_message_thread_id = opt_str(&b["telegramMessageThreadId"]);
+        }
+        if sent("telegramSendSilently") || !had_settings {
+            s.telegram_send_silently = b["telegramSendSilently"].as_bool();
+        }
+        let mut merged = if had_settings {
             let mut current = s.notification_types_json();
             if let (Some(c), Some(n)) =
                 (current.as_object_mut(), b["notificationTypes"].as_object())
@@ -1546,6 +1729,15 @@ pub async fn post_notifications(
         } else {
             b["notificationTypes"].clone()
         };
+        // Stored without unknown agents; answered as assigned
+        types_answer = if merged.is_object() {
+            merged.clone()
+        } else {
+            Value::Null
+        };
+        if let Some(o) = merged.as_object_mut() {
+            o.retain(|k, _| AGENT_KEYS.contains(&k.as_str()));
+        }
         s.notification_types = if merged.is_object() {
             Some(merged.to_string())
         } else {
@@ -1555,49 +1747,51 @@ pub async fn post_notifications(
     let fail = |e: anyhow::Error| ApiError::message(500, e.to_string());
     user.save_settings(&app.db).await.map_err(fail)?;
     let s = user.settings.as_ref();
+    let answer = |k: &str, stored: Value| -> Value {
+        if had_settings && !sent(k) {
+            Value::Null
+        } else {
+            stored
+        }
+    };
     let mut m = Map::new();
-    put(&mut m, "pgpKey", json!(s.and_then(|s| s.pgp_key.clone())));
+    m.insert(
+        "pgpKey".into(),
+        answer("pgpKey", json!(s.and_then(|s| s.pgp_key.clone()))),
+    );
     m.insert("discordIds".into(), json!(discord));
-    put(
-        &mut m,
-        "pushbulletAccessToken",
-        json!(s.and_then(|s| masked(&s.pushbullet_access_token))),
-    );
-    put(
-        &mut m,
-        "pushoverApplicationToken",
-        json!(s.and_then(|s| masked(&s.pushover_application_token))),
-    );
-    put(
-        &mut m,
-        "pushoverUserKey",
-        json!(s.and_then(|s| masked(&s.pushover_user_key))),
-    );
-    put(
-        &mut m,
-        "pushoverSound",
-        json!(s.and_then(|s| s.pushover_sound.clone())),
-    );
-    put(
-        &mut m,
-        "telegramChatId",
-        json!(s.and_then(|s| s.telegram_chat_id.clone())),
-    );
-    put(
-        &mut m,
-        "telegramMessageThreadId",
-        json!(s.and_then(|s| s.telegram_message_thread_id.clone())),
-    );
-    put(
-        &mut m,
-        "telegramSendSilently",
-        json!(s.and_then(|s| s.telegram_send_silently)),
+    for (k, value) in answered_tokens {
+        put(&mut m, k, json!(masked(&value)));
+    }
+    m.insert(
+        "pushoverSound".into(),
+        answer(
+            "pushoverSound",
+            json!(s.and_then(|s| s.pushover_sound.clone())),
+        ),
     );
     m.insert(
-        "notificationTypes".into(),
-        s.map(|s| s.notification_types_json())
-            .unwrap_or_else(|| json!({})),
+        "telegramChatId".into(),
+        answer(
+            "telegramChatId",
+            json!(s.and_then(|s| s.telegram_chat_id.clone())),
+        ),
     );
+    m.insert(
+        "telegramMessageThreadId".into(),
+        answer(
+            "telegramMessageThreadId",
+            json!(s.and_then(|s| s.telegram_message_thread_id.clone())),
+        ),
+    );
+    m.insert(
+        "telegramSendSilently".into(),
+        answer(
+            "telegramSendSilently",
+            json!(s.and_then(|s| s.telegram_send_silently)),
+        ),
+    );
+    m.insert("notificationTypes".into(), types_answer);
     Ok(Json(Value::Object(m)))
 }
 

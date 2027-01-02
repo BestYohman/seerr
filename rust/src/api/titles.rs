@@ -40,9 +40,9 @@ pub async fn media_detail(app: &AppRef, media: &Media, user: Option<&User>) -> V
     .unwrap_or_default();
     let mut list = Vec::new();
     for r in &requests {
-        let mut j = request_json(app, r).await;
+        // Each request with its media (loaded eagerly, without its seasons)
+        let mut j = crate::requests::list_shape(request_json(app, r).await);
         if let Some(o) = j.as_object_mut() {
-            o.shift_remove("media");
             for who in ["requestedBy", "modifiedBy"] {
                 if let Some(u) = o.get_mut(who).and_then(Value::as_object_mut) {
                     u.shift_remove("email");
@@ -70,10 +70,17 @@ pub async fn media_detail(app: &AppRef, media: &Media, user: Option<&User>) -> V
         .await
         .unwrap_or_default();
         for i in &rows {
+            // With its media (without seasons); a missing modifiedBy is left out
             let mut j = crate::issues::issue_json(app, i, false).await;
             if let Some(o) = j.as_object_mut() {
-                for key in ["problemSeason", "problemEpisode", "media"] {
+                for key in ["problemSeason", "problemEpisode"] {
                     o.shift_remove(key);
+                }
+                if let Some(media) = o.get_mut("media").and_then(Value::as_object_mut) {
+                    media.shift_remove("seasons");
+                }
+                if o.get("modifiedBy").is_some_and(Value::is_null) {
+                    o.shift_remove("modifiedBy");
                 }
                 for who in ["createdBy", "modifiedBy"] {
                     if let Some(u) = o.get_mut(who).and_then(Value::as_object_mut) {
@@ -447,7 +454,10 @@ pub async fn collection(
         .collection(id_of(&id), Some(&language(&app, &viewer, &q)))
         .await
         .map_err(failed("Unable to retrieve collection."))?;
-    let parts = data["parts"].as_array().cloned().unwrap_or_default();
+    // Seerr reads collection.parts.map(...): without a list of parts it fails
+    let Some(parts) = data["parts"].as_array().cloned() else {
+        return Err(ApiError::message(500, "Unable to retrieve collection."));
+    };
     let ids: Vec<(i64, &str)> = parts
         .iter()
         .map(|p| (p["id"].as_i64().unwrap_or(0), "movie"))

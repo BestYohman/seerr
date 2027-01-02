@@ -149,10 +149,13 @@ pub async fn related_media(
         .map(|id| json!(id))
         .collect();
     let sql = format!(
-        r#"SELECT * FROM "media" WHERE "tmdbId" IN ({})"#,
+        r#"SELECT * FROM "media" WHERE "tmdbId" IN {}"#,
         placeholders(1, ids.len())
     );
-    let found: Vec<Media> = select(&app.db, &sql, &ids).await.unwrap_or_default();
+    let found: Vec<Media> = select(&app.db, &sql, &ids).await.unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Could not read the media of these titles");
+        Vec::new()
+    });
     let found: Vec<Media> = found
         .into_iter()
         .filter(|m| {
@@ -167,7 +170,7 @@ pub async fn related_media(
     {
         let ids: Vec<Value> = found.iter().map(|m| json!(m.id)).collect();
         let sql = format!(
-            r#"SELECT DISTINCT "mediaId" FROM "media_request" WHERE "mediaId" IN ({}) AND "status" IN (1, 2)"#,
+            r#"SELECT DISTINCT "mediaId" FROM "media_request" WHERE "mediaId" IN {} AND "status" IN (1, 2)"#,
             placeholders(1, ids.len())
         );
         app.db
@@ -182,7 +185,9 @@ pub async fn related_media(
     };
     let mut out = Vec::with_capacity(found.len());
     for m in &found {
+        // Seerr's query joins the watchlists, not the seasons
         let mut json = media_json(app, m).await;
+        json.shift_remove("seasons");
         let watchlists: Vec<Watchlist> = match user {
             Some(u) => find_where(
                 &app.db,

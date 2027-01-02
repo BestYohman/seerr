@@ -14,7 +14,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 mod postgres;
 mod query;
 
-pub use query::{Db, Row};
+pub use query::{Db, DbError, Row};
 
 /// DB_TYPE=postgres
 pub fn postgres_wanted() -> bool {
@@ -178,6 +178,7 @@ pub const LAST_MIGRATION: &str = "AddBooks1797537600000";
 /// Opens the database Seerr is set to use and brings it up to date
 pub async fn open(config: &Path) -> Result<Db> {
     if postgres::wanted() {
+        WHOLE_SECONDS.store(false, std::sync::atomic::Ordering::Relaxed);
         let pool = postgres::connect().await?;
         postgres::prepare(&pool).await?;
         return Ok(Db::Postgres(pool));
@@ -263,9 +264,28 @@ fn warn_if_newer(applied: &[String], list: &[Migration]) {
     }
 }
 
-/// Time as Seerr stores it in SQLite: `2026-12-17 21:04:46.000`
+/// Whether times stamped now have whole seconds: SQLite's datetime('now'),
+/// which Seerr's created and updated times come from there. Postgres keeps
+/// the fraction (its now()), so it is turned off for Postgres.
+static WHOLE_SECONDS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Time now as Seerr stores it: `2026-12-17 21:04:46` in SQLite, with
+/// milliseconds in Postgres
 pub fn now() -> String {
-    format_time(time::OffsetDateTime::now_utc())
+    let t = time::OffsetDateTime::now_utc();
+    if WHOLE_SECONDS.load(std::sync::atomic::Ordering::Relaxed) {
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+            t.year(),
+            t.month() as u8,
+            t.day(),
+            t.hour(),
+            t.minute(),
+            t.second()
+        )
+    } else {
+        format_time(t)
+    }
 }
 
 pub fn format_time(now: time::OffsetDateTime) -> String {
@@ -283,7 +303,7 @@ pub fn format_time(now: time::OffsetDateTime) -> String {
 
 /// The time now as JavaScript's toISOString: `2026-12-17T21:04:46.000Z`
 pub fn iso_now() -> String {
-    iso(&now())
+    iso(&format_time(time::OffsetDateTime::now_utc()))
 }
 
 /// Time from the database, as Seerr sends it: `2026-12-17T21:04:46.000Z`

@@ -20,13 +20,7 @@ use crate::user::User;
 
 fn not_found(kind: &str, tmdb_id: i64, media_type: &str) -> ApiError {
     let criteria = json!({ "where": { "tmdbId": tmdb_id, "mediaType": media_type } });
-    let pretty = serde_json::to_string_pretty(&criteria)
-        .unwrap_or_default()
-        .replace("  ", "    ");
-    ApiError::message(
-        404,
-        format!("Could not find any entity of type \"{kind}\" matching: {pretty}"),
-    )
+    ApiError::message(404, crate::error::entity_not_found(kind, &criteria))
 }
 
 pub async fn entry_json(app: &AppRef, b: &Blocklist) -> Value {
@@ -41,11 +35,14 @@ pub async fn entry_json(app: &AppRef, b: &Blocklist) -> Value {
 
 pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiResult<Json<Value>> {
     viewer.needs_any(&[Permission::ManageBlocklist, Permission::ViewBlocklist])?;
-    let take = q.i64("take").unwrap_or(25);
-    let skip = q.i64("skip").unwrap_or(0);
-    if take <= 0 || skip < 0 {
-        return Err(ApiError::message(400, "Invalid query"));
-    }
+    // blocklistGet: take, skip, search and filter, checked as zod does
+    let raw = Value::Object(q.0.clone());
+    let mut check = super::zod::Check::default();
+    let take = check.whole(&raw, "take", 25, 0, false);
+    let skip = check.whole(&raw, "skip", 0, 0, true);
+    check.one_of(&raw, "filter", &["all", "manual", "blocklistedTags"], true);
+    check.finish()?;
+    let (take, skip) = (take.unwrap_or(25), skip.unwrap_or(0));
     let mut filter = "1 = 1".to_string();
     let mut values = Vec::new();
     match q.str("filter").as_deref() {
@@ -124,18 +121,16 @@ fn number(v: &Value) -> Option<i64> {
 pub async fn add(State(app): State<AppRef>, viewer: Viewer, body: Body) -> ApiResult<Response> {
     viewer.needs(Permission::ManageBlocklist)?;
     let b = &body.0;
-    let (Some(tmdb_id), Some(user)) = (number(&b["tmdbId"]), number(&b["user"])) else {
-        return Err(ApiError::message(500, "Expected number, received nan"));
+    // blocklistAdd, checked as zod does
+    let mut check = super::zod::Check::default();
+    let tmdb_id = check.number(b, "tmdbId");
+    let kind = check.one_of(b, "mediaType", &["movie", "tv"], false);
+    let user = check.number(b, "user");
+    check.finish()?;
+    let (Some(tmdb_id), Some(kind), Some(user)) = (tmdb_id, kind, user) else {
+        return Err(ApiError::message(500, "Something went wrong."));
     };
-    let kind = match b["mediaType"].as_str() {
-        Some(k @ ("movie" | "tv")) => k.to_string(),
-        _ => {
-            return Err(ApiError::message(
-                500,
-                "Invalid enum value. Expected 'movie' | 'tv'",
-            ));
-        }
-    };
+    let (tmdb_id, user) = (tmdb_id as i64, user as i64);
     let exists: Option<Blocklist> = find_one(
         &app.db,
         r#""tmdbId" = $1 AND "mediaType" = $2"#,

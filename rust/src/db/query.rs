@@ -22,6 +22,75 @@ pub enum Db {
 /// A row as Seerr's columns and their values
 pub type Row = Map<String, Value>;
 
+/// A database error, worded as Seerr's drivers word it: node-sqlite3 puts the
+/// SQLite code name first (`SQLITE_CONSTRAINT: UNIQUE constraint failed: ...`),
+/// node-postgres gives the server's message alone
+#[derive(Debug)]
+pub struct DbError(pub sqlx::Error);
+
+impl std::fmt::Display for DbError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.0 {
+            sqlx::Error::Database(e) => match e.try_downcast_ref::<sqlx::sqlite::SqliteError>() {
+                Some(_) => {
+                    let code = e.code().and_then(|c| c.parse::<i32>().ok()).unwrap_or(1);
+                    write!(f, "{}: {}", sqlite_code_name(code & 0xff), e.message())
+                }
+                None => f.write_str(e.message()),
+            },
+            other => write!(f, "{other}"),
+        }
+    }
+}
+
+impl std::error::Error for DbError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+impl From<sqlx::Error> for DbError {
+    fn from(e: sqlx::Error) -> Self {
+        DbError(e)
+    }
+}
+
+/// SQLite's primary result codes by name
+fn sqlite_code_name(code: i32) -> &'static str {
+    const NAMES: [&str; 29] = [
+        "SQLITE_OK",
+        "SQLITE_ERROR",
+        "SQLITE_INTERNAL",
+        "SQLITE_PERM",
+        "SQLITE_ABORT",
+        "SQLITE_BUSY",
+        "SQLITE_LOCKED",
+        "SQLITE_NOMEM",
+        "SQLITE_READONLY",
+        "SQLITE_INTERRUPT",
+        "SQLITE_IOERR",
+        "SQLITE_CORRUPT",
+        "SQLITE_NOTFOUND",
+        "SQLITE_FULL",
+        "SQLITE_CANTOPEN",
+        "SQLITE_PROTOCOL",
+        "SQLITE_EMPTY",
+        "SQLITE_SCHEMA",
+        "SQLITE_TOOBIG",
+        "SQLITE_CONSTRAINT",
+        "SQLITE_MISMATCH",
+        "SQLITE_MISUSE",
+        "SQLITE_NOLFS",
+        "SQLITE_AUTH",
+        "SQLITE_FORMAT",
+        "SQLITE_RANGE",
+        "SQLITE_NOTADB",
+        "SQLITE_NOTICE",
+        "SQLITE_WARNING",
+    ];
+    NAMES.get(code as usize).copied().unwrap_or("SQLITE_ERROR")
+}
+
 type SqliteQuery<'q> = sqlx::query::Query<'q, Sqlite, SqliteArguments<'q>>;
 type PgQuery<'q> = sqlx::query::Query<'q, Postgres, PgArguments>;
 
@@ -211,7 +280,7 @@ impl Db {
     }
 
     /// All rows of a query
-    pub async fn rows(&self, sql: &str, values: &[Value]) -> Result<Vec<Row>, sqlx::Error> {
+    pub async fn rows(&self, sql: &str, values: &[Value]) -> Result<Vec<Row>, DbError> {
         match self {
             Db::Sqlite(pool) => {
                 let mut q = sqlx::query(sql);
@@ -232,7 +301,7 @@ impl Db {
     }
 
     /// The first row of a query, if any
-    pub async fn row(&self, sql: &str, values: &[Value]) -> Result<Option<Row>, sqlx::Error> {
+    pub async fn row(&self, sql: &str, values: &[Value]) -> Result<Option<Row>, DbError> {
         match self {
             Db::Sqlite(pool) => {
                 let mut q = sqlx::query(sql);
@@ -253,7 +322,7 @@ impl Db {
     }
 
     /// The first value of the first row, if any
-    pub async fn value(&self, sql: &str, values: &[Value]) -> Result<Option<Value>, sqlx::Error> {
+    pub async fn value(&self, sql: &str, values: &[Value]) -> Result<Option<Value>, DbError> {
         Ok(self
             .row(sql, values)
             .await?
@@ -261,7 +330,7 @@ impl Db {
     }
 
     /// A count or other whole number from a query (0 when there is none)
-    pub async fn count(&self, sql: &str, values: &[Value]) -> Result<i64, sqlx::Error> {
+    pub async fn count(&self, sql: &str, values: &[Value]) -> Result<i64, DbError> {
         Ok(match self.value(sql, values).await? {
             Some(Value::Number(n)) => n.as_i64().unwrap_or(0),
             Some(Value::String(s)) => s.parse().unwrap_or(0),
@@ -270,7 +339,7 @@ impl Db {
     }
 
     /// Runs a statement; returns how many rows it changed
-    pub async fn execute(&self, sql: &str, values: &[Value]) -> Result<u64, sqlx::Error> {
+    pub async fn execute(&self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
         match self {
             Db::Sqlite(pool) => {
                 let mut q = sqlx::query(sql);
@@ -291,7 +360,7 @@ impl Db {
     }
 
     /// Runs an INSERT and returns the new row's id
-    pub async fn insert(&self, sql: &str, values: &[Value]) -> Result<i64, sqlx::Error> {
+    pub async fn insert(&self, sql: &str, values: &[Value]) -> Result<i64, DbError> {
         match self {
             Db::Sqlite(pool) => {
                 let mut q = sqlx::query(sql);
@@ -316,13 +385,13 @@ impl Db {
     }
 
     /// Runs statements without values, several at once
-    pub async fn batch(&self, sql: &str) -> Result<(), sqlx::Error> {
+    pub async fn batch(&self, sql: &str) -> Result<(), DbError> {
         match self {
-            Db::Sqlite(pool) => sqlx::raw_sql(sql).execute(pool).await.map(|_| ()),
-            Db::Postgres(pool) => sqlx::raw_sql(&for_postgres(sql))
+            Db::Sqlite(pool) => Ok(sqlx::raw_sql(sql).execute(pool).await.map(|_| ())?),
+            Db::Postgres(pool) => Ok(sqlx::raw_sql(&for_postgres(sql))
                 .execute(pool)
                 .await
-                .map(|_| ()),
+                .map(|_| ())?),
         }
     }
 

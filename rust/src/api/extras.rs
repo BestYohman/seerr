@@ -52,19 +52,26 @@ pub async fn add_to_watchlist(
         ));
     };
     let b = &body.0;
-    let Some(tmdb_id) = opt_i64(&b["tmdbId"]) else {
-        return Err(ApiError::message(500, "Expected number, received nan"));
+    // watchlistCreate, checked as zod does
+    let mut check = super::zod::Check::default();
+    let tmdb_id = check.number(b, "tmdbId");
+    let kind = check.one_of(b, "mediaType", &["movie", "tv"], false);
+    check.finish()?;
+    let (Some(tmdb_id), Some(kind)) = (tmdb_id, kind) else {
+        return Err(ApiError::message(500, "Something went wrong."));
     };
-    let kind = match b["mediaType"].as_str() {
-        Some(k @ ("movie" | "tv")) => k.to_string(),
-        _ => {
-            return Err(ApiError::message(
-                500,
-                "Invalid enum value. Expected 'movie' | 'tv'",
-            ));
-        }
-    };
+    let tmdb_id = tmdb_id as i64;
     let fail = |e: anyhow::Error| ApiError::message(500, e.to_string());
+    // A database error here is Seerr's QueryFailedError: 409, and a warning
+    let db_fail = |_e: anyhow::Error| {
+        tracing::warn!(
+            label = "Watchlist",
+            tmdbId = %b["tmdbId"],
+            mediaType = %b["mediaType"],
+            "Something wrong with data watchlist"
+        );
+        ApiError::message(409, "Something wrong")
+    };
     let t = tmdb(&app);
     let details = if kind == "movie" {
         t.movie(tmdb_id, None).await
@@ -78,13 +85,13 @@ pub async fn add_to_watchlist(
         &[json!(user.id), json!(tmdb_id), json!(kind)],
     )
     .await
-    .map_err(fail)?;
+    .map_err(db_fail)?;
     if existing.is_some() {
         return Err(ApiError::message(409, ""));
     }
     let mut media = match Media::by_tmdb(&app.db, tmdb_id, &kind)
         .await
-        .map_err(fail)?
+        .map_err(db_fail)?
     {
         Some(m) => m,
         None => {
@@ -93,7 +100,7 @@ pub async fn add_to_watchlist(
             m
         }
     };
-    save_media(&app, &mut media, None).await.map_err(fail)?;
+    save_media(&app, &mut media, None).await.map_err(db_fail)?;
     let mut entry = Watchlist {
         rating_key: text(&b["ratingKey"]).unwrap_or_default(),
         media_type: kind,
@@ -103,15 +110,13 @@ pub async fn add_to_watchlist(
         media_id: Some(media.id),
         ..Default::default()
     };
-    save(&app.db, &mut entry)
-        .await
-        .map_err(|_| ApiError::message(409, "Something wrong"))?;
+    save(&app.db, &mut entry).await.map_err(db_fail)?;
     let mut out = entry.json();
     out.insert("requestedBy".into(), user.json());
-    out.insert(
-        "media".into(),
-        Value::Object(media_json(&app, &media).await),
-    );
+    // The media as saved with it, without its seasons
+    let mut media_out = media_json(&app, &media).await;
+    media_out.remove("seasons");
+    out.insert("media".into(), Value::Object(media_out));
     Ok((StatusCode::CREATED, Json(Value::Object(out))).into_response())
 }
 

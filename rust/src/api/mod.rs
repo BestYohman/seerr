@@ -21,6 +21,7 @@ mod settings;
 mod status;
 mod titles;
 pub mod users;
+mod zod;
 
 pub use status::root;
 

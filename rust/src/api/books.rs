@@ -72,10 +72,9 @@ async fn map_requests(app: &AppRef, requests: &[BookRequest], user: &User) -> Ve
         m.insert("status".into(), json!(r.status));
         m.insert("createdAt".into(), json!(crate::db::iso(&r.created_at)));
         m.insert("updatedAt".into(), json!(crate::db::iso(&r.updated_at)));
-        if can_manage_requests(user)
-            && let Some(reason) = &r.failure_reason
-        {
-            m.insert("failureReason".into(), json!(reason));
+        // null when there is none, for those who may see it
+        if can_manage_requests(user) {
+            m.insert("failureReason".into(), json!(r.failure_reason));
         }
         m.insert("book".into(), book);
         m.insert(

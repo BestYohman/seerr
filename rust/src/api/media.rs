@@ -294,7 +294,7 @@ async fn watch_block(app: &AppRef, tautulli: &Tautulli, key: &str) -> anyhow::Re
     let users = User::list(
         &app.db,
         &format!(
-            r#"WHERE "user"."plexId" IN ({})"#,
+            r#"WHERE "user"."plexId" IN {}"#,
             crate::entity::placeholders(1, ids.len())
         ),
         &ids,

@@ -84,7 +84,20 @@ pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiRes
     let rows: Vec<Issue> = select(&app.db, &sql, &page_values).await?;
     let mut results = Vec::new();
     for i in &rows {
-        results.push(issue_json(&app, i, true).await);
+        // As Seerr's list query joins them: comments without their people,
+        // media without its seasons
+        let mut j = issue_json(&app, i, true).await;
+        if let Some(o) = j.as_object_mut() {
+            if let Some(media) = o.get_mut("media").and_then(Value::as_object_mut) {
+                media.shift_remove("seasons");
+            }
+            if let Some(list) = o.get_mut("comments").and_then(Value::as_array_mut) {
+                for c in list.iter_mut().filter_map(Value::as_object_mut) {
+                    c.shift_remove("user");
+                }
+            }
+        }
+        results.push(j);
     }
     let pages = if take > 0 {
         (total as f64 / take as f64).ceil() as i64
@@ -135,11 +148,12 @@ pub async fn create(State(app): State<AppRef>, viewer: Viewer, body: Body) -> Ap
         &created_by,
     )
     .await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(issue_json(&app, &new, true).await),
-    )
-        .into_response())
+    // The new issue as Seerr builds it, which has no modifiedBy yet
+    let mut out = issue_json(&app, &new, true).await;
+    if let Some(o) = out.as_object_mut() {
+        o.remove("modifiedBy");
+    }
+    Ok((StatusCode::CREATED, Json(out)).into_response())
 }
 
 pub async fn counts(State(app): State<AppRef>, viewer: Viewer) -> ApiResult<Json<Value>> {
@@ -184,7 +198,16 @@ pub async fn get_one(
             "You do not have permission to view this issue.",
         ));
     }
-    Ok(Json(issue_json(&app, &found, true).await))
+    // Seerr's query for one issue joins its comments and their people, its
+    // creator and its media (without seasons), but not modifiedBy
+    let mut j = issue_json(&app, &found, true).await;
+    if let Some(o) = j.as_object_mut() {
+        o.shift_remove("modifiedBy");
+        if let Some(media) = o.get_mut("media").and_then(Value::as_object_mut) {
+            media.shift_remove("seasons");
+        }
+    }
+    Ok(Json(j))
 }
 
 pub async fn comment(

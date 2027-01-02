@@ -218,7 +218,7 @@ async fn apply(app: &AppRef, found: Vec<(String, i64, String, String)>) -> anyho
     for chunk in old.chunks(500) {
         let ids: Vec<Value> = chunk.iter().map(|m| json!(m.id)).collect();
         let sql = format!(
-            r#"DELETE FROM "media" WHERE "id" IN ({})"#,
+            r#"DELETE FROM "media" WHERE "id" IN {}"#,
             crate::entity::placeholders(1, ids.len())
         );
         app.db.execute(&sql, &ids).await?;

@@ -163,7 +163,7 @@ pub async fn list(State(app): State<AppRef>, viewer: Viewer, q: Query) -> ApiRes
     let manage = user.has_permission(Permission::ManageRequests);
     let mut results = Vec::with_capacity(rows.len());
     for r in &rows {
-        let mut j = request_json(&app, r).await;
+        let mut j = requests::list_shape(request_json(&app, r).await);
         let servers = if r.kind == "movie" { &radarr } else { &sonarr };
         let profile = servers
             .iter()
@@ -241,12 +241,16 @@ pub async fn create(State(app): State<AppRef>, viewer: Viewer, body: Body) -> Ap
             "You must be logged in to request media.",
         ));
     };
-    let request = requests::request(&app, body_of(&body.0), user, false)
+    let (request, media) = requests::request_and_media(&app, body_of(&body.0), user, false)
         .await
         .map_err(request_error)?;
+    let media = requests::media_json(&app, &media).await;
     Ok((
         StatusCode::CREATED,
-        Json(request_json(&app, &request).await),
+        Json(requests::created_shape(
+            request_json(&app, &request).await,
+            Some(media),
+        )),
     )
         .into_response())
 }

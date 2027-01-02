@@ -112,8 +112,26 @@ impl From<anyhow::Error> for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
+        anyhow::Error::from(crate::db::DbError(e)).into()
+    }
+}
+
+impl From<crate::db::DbError> for ApiError {
+    fn from(e: crate::db::DbError) -> Self {
         anyhow::Error::from(e).into()
     }
 }
 
 pub type ApiResult<T = Response> = Result<T, ApiError>;
+
+/// TypeORM's EntityNotFoundError message: the criteria as JSON.stringify(c, null, 4)
+pub fn entity_not_found(kind: &str, criteria: &Value) -> String {
+    let mut out = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
+    let mut ser = serde_json::Serializer::with_formatter(&mut out, formatter);
+    let _ = serde::Serialize::serialize(criteria, &mut ser);
+    format!(
+        "Could not find any entity of type \"{kind}\" matching: {}",
+        String::from_utf8_lossy(&out)
+    )
+}
