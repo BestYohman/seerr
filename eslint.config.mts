@@ -15,7 +15,7 @@ type Plugin = NonNullable<Config['plugins']>[string];
 export default defineConfig(
   // Global ignores
   {
-    ignores: ['node_modules/**', '.next/**'],
+    ignores: ['node_modules/**', '.next/**', 'rust/swagger/**', 'rust/target/**'],
   },
   js.configs.recommended,
   tseslint.configs.recommended,

@@ -20,3 +20,9 @@ public/*
 
 # Prettier breaks GitHub alert syntax in markdown
 *.md
+
+# Swagger UI files copied as they are for the Rust version
+rust/swagger/
+rust/target/
+rust/assets/flags.css
+rust/assets/seerr.css

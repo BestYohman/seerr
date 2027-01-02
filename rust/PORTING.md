@@ -1,0 +1,374 @@
+# Moving Seerr to Rust: what is done
+
+Every part of Seerr is listed here, so nothing is left out. A part is ticked once it works the same as the original and has tests.
+
+## API (from seerr-api.yml, 232 addresses)
+
+- [x] `POST /auth/jellyfin`
+- [x] `POST /auth/jellyfin/quickconnect/authenticate`
+- [x] `GET /auth/jellyfin/quickconnect/check`
+- [x] `POST /auth/jellyfin/quickconnect/initiate`
+- [x] `POST /auth/local`
+- [x] `POST /auth/logout`
+- [x] `GET /auth/me`
+- [x] `POST /auth/plex`
+- [x] `POST /auth/reset-password`
+- [x] `POST /auth/reset-password/{guid}`
+- [x] `GET /backdrops`
+- [x] `GET /blacklist`
+- [x] `POST /blacklist`
+- [x] `DELETE /blacklist/{tmdbId}`
+- [x] `GET /blacklist/{tmdbId}`
+- [x] `GET /blocklist`
+- [x] `POST /blocklist`
+- [x] `DELETE /blocklist/collection/{collectionId}`
+- [x] `POST /blocklist/collection/{collectionId}`
+- [x] `DELETE /blocklist/{tmdbId}`
+- [x] `GET /blocklist/{tmdbId}`
+- [x] `GET /book/quota`
+- [x] `GET /book/request`
+- [x] `POST /book/request`
+- [x] `GET /book/request/count`
+- [x] `DELETE /book/request/{requestId}`
+- [x] `POST /book/request/{requestId}/approve`
+- [x] `POST /book/request/{requestId}/decline`
+- [x] `GET /book/search`
+- [x] `GET /book/series/{asin}`
+- [x] `GET /book/{asin}`
+- [x] `GET /certifications/movie`
+- [x] `GET /certifications/tv`
+- [x] `GET /collection/{collectionId}`
+- [x] `GET /discover/genreslider/movie`
+- [x] `GET /discover/genreslider/tv`
+- [x] `GET /discover/keyword/{keywordId}/movies`
+- [x] `GET /discover/movies`
+- [x] `GET /discover/movies/genre/{genreId}`
+- [x] `GET /discover/movies/language/{language}`
+- [x] `GET /discover/movies/studio/{studioId}`
+- [x] `GET /discover/movies/upcoming`
+- [x] `GET /discover/trending`
+- [x] `GET /discover/tv`
+- [x] `GET /discover/tv/genre/{genreId}`
+- [x] `GET /discover/tv/language/{language}`
+- [x] `GET /discover/tv/network/{networkId}`
+- [x] `GET /discover/tv/upcoming`
+- [x] `GET /discover/watchlist`
+- [x] `GET /genres/movie`
+- [x] `GET /genres/tv`
+- [x] `GET /issue`
+- [x] `POST /issue`
+- [x] `GET /issue/count`
+- [x] `DELETE /issue/{issueId}`
+- [x] `GET /issue/{issueId}`
+- [x] `POST /issue/{issueId}/comment`
+- [x] `POST /issue/{issueId}/{status}`
+- [x] `DELETE /issueComment/{commentId}`
+- [x] `GET /issueComment/{commentId}`
+- [x] `PUT /issueComment/{commentId}`
+- [x] `GET /keyword/{keywordId}`
+- [x] `GET /languages`
+- [x] `GET /media`
+- [x] `DELETE /media/{mediaId}`
+- [x] `DELETE /media/{mediaId}/file`
+- [x] `GET /media/{mediaId}/watch_data`
+- [x] `POST /media/{mediaId}/{status}`
+- [x] `GET /movie/{movieId}`
+- [x] `GET /movie/{movieId}/ratings`
+- [x] `GET /movie/{movieId}/ratingscombined`
+- [x] `GET /movie/{movieId}/recommendations`
+- [x] `GET /movie/{movieId}/similar`
+- [x] `GET /network/{networkId}`
+- [x] `GET /overrideRule`
+- [x] `POST /overrideRule`
+- [x] `POST /overrideRule/advancedRequest`
+- [x] `DELETE /overrideRule/{ruleId}`
+- [x] `PUT /overrideRule/{ruleId}`
+- [x] `GET /person/{personId}`
+- [x] `GET /person/{personId}/combined_credits`
+- [x] `GET /regions`
+- [x] `GET /request`
+- [x] `POST /request`
+- [x] `GET /request/count`
+- [x] `DELETE /request/{requestId}`
+- [x] `GET /request/{requestId}`
+- [x] `PUT /request/{requestId}`
+- [x] `POST /request/{requestId}/retry`
+- [x] `POST /request/{requestId}/{status}`
+- [x] `GET /search`
+- [x] `GET /search/company`
+- [x] `GET /search/keyword`
+- [x] `GET /service/radarr`
+- [x] `GET /service/radarr/{radarrId}`
+- [x] `GET /service/sonarr`
+- [x] `GET /service/sonarr/lookup/{tmdbId}`
+- [x] `GET /service/sonarr/{sonarrId}`
+- [x] `GET /settings/about`
+- [x] `GET /settings/books`
+- [x] `POST /settings/books`
+- [x] `POST /settings/books/audiobookshelf/test`
+- [x] `POST /settings/books/listenarr/test`
+- [x] `GET /settings/cache`
+- [x] `POST /settings/cache/dns/{dnsEntry}/flush`
+- [x] `POST /settings/cache/{cacheId}/flush`
+- [x] `GET /settings/discover`
+- [x] `POST /settings/discover`
+- [x] `POST /settings/discover/add`
+- [x] `GET /settings/discover/reset`
+- [x] `DELETE /settings/discover/{sliderId}`
+- [x] `PUT /settings/discover/{sliderId}`
+- [x] `POST /settings/initialize`
+- [x] `GET /settings/jellyfin`
+- [x] `POST /settings/jellyfin`
+- [x] `GET /settings/jellyfin/library`
+- [x] `POST /settings/jellyfin/library/sync`
+- [x] `PUT /settings/jellyfin/library/{libraryId}`
+- [x] `GET /settings/jellyfin/sync`
+- [x] `POST /settings/jellyfin/sync`
+- [x] `GET /settings/jellyfin/users`
+- [x] `GET /settings/jobs`
+- [x] `POST /settings/jobs/{jobId}/cancel`
+- [x] `POST /settings/jobs/{jobId}/run`
+- [x] `POST /settings/jobs/{jobId}/schedule`
+- [x] `GET /settings/logs`
+- [x] `GET /settings/main`
+- [x] `POST /settings/main`
+- [x] `POST /settings/main/regenerate`
+- [x] `GET /settings/metadatas`
+- [x] `PUT /settings/metadatas`
+- [x] `POST /settings/metadatas/test`
+- [x] `GET /settings/network`
+- [x] `POST /settings/network`
+- [x] `GET /settings/notifications/discord`
+- [x] `POST /settings/notifications/discord`
+- [x] `POST /settings/notifications/discord/test`
+- [x] `GET /settings/notifications/email`
+- [x] `POST /settings/notifications/email`
+- [x] `POST /settings/notifications/email/test`
+- [x] `GET /settings/notifications/gotify`
+- [x] `POST /settings/notifications/gotify`
+- [x] `POST /settings/notifications/gotify/test`
+- [x] `GET /settings/notifications/ntfy`
+- [x] `POST /settings/notifications/ntfy`
+- [x] `POST /settings/notifications/ntfy/test`
+- [x] `GET /settings/notifications/pushbullet`
+- [x] `POST /settings/notifications/pushbullet`
+- [x] `POST /settings/notifications/pushbullet/test`
+- [x] `GET /settings/notifications/pushover`
+- [x] `POST /settings/notifications/pushover`
+- [x] `GET /settings/notifications/pushover/sounds`
+- [x] `POST /settings/notifications/pushover/test`
+- [x] `GET /settings/notifications/slack`
+- [x] `POST /settings/notifications/slack`
+- [x] `POST /settings/notifications/slack/test`
+- [x] `GET /settings/notifications/telegram`
+- [x] `POST /settings/notifications/telegram`
+- [x] `POST /settings/notifications/telegram/test`
+- [x] `GET /settings/notifications/webhook`
+- [x] `POST /settings/notifications/webhook`
+- [x] `POST /settings/notifications/webhook/test`
+- [x] `GET /settings/notifications/webpush`
+- [x] `POST /settings/notifications/webpush`
+- [x] `POST /settings/notifications/webpush/test`
+- [x] `GET /settings/plex`
+- [x] `POST /settings/plex`
+- [x] `GET /settings/plex/devices/servers`
+- [x] `GET /settings/plex/library`
+- [x] `POST /settings/plex/library/sync`
+- [x] `PUT /settings/plex/library/{libraryId}`
+- [x] `GET /settings/plex/sync`
+- [x] `POST /settings/plex/sync`
+- [x] `GET /settings/plex/users`
+- [x] `GET /settings/public`
+- [x] `GET /settings/radarr`
+- [x] `POST /settings/radarr`
+- [x] `POST /settings/radarr/test`
+- [x] `DELETE /settings/radarr/{radarrId}`
+- [x] `PUT /settings/radarr/{radarrId}`
+- [x] `GET /settings/radarr/{radarrId}/profiles`
+- [x] `GET /settings/sonarr`
+- [x] `POST /settings/sonarr`
+- [x] `POST /settings/sonarr/test`
+- [x] `DELETE /settings/sonarr/{sonarrId}`
+- [x] `PUT /settings/sonarr/{sonarrId}`
+- [x] `GET /settings/tautulli`
+- [x] `POST /settings/tautulli`
+- [x] `GET /status`
+- [x] `GET /status/appdata`
+- [x] `GET /studio/{studioId}`
+- [x] `GET /tv/{tvId}`
+- [x] `GET /tv/{tvId}/ratings`
+- [x] `GET /tv/{tvId}/recommendations`
+- [x] `GET /tv/{tvId}/season/{seasonNumber}`
+- [x] `GET /tv/{tvId}/similar`
+- [x] `GET /user`
+- [x] `POST /user`
+- [x] `PUT /user`
+- [x] `POST /user/import-from-jellyfin`
+- [x] `POST /user/import-from-plex`
+- [x] `GET /user/jellyfin/{jellyfinUserId}`
+- [x] `POST /user/registerPushSubscription`
+- [x] `DELETE /user/{userId}`
+- [x] `GET /user/{userId}`
+- [x] `PUT /user/{userId}`
+- [x] `DELETE /user/{userId}/pushSubscription/{endpoint}`
+- [x] `GET /user/{userId}/pushSubscription/{endpoint}`
+- [x] `GET /user/{userId}/pushSubscriptions`
+- [x] `GET /user/{userId}/quota`
+- [x] `GET /user/{userId}/requests`
+- [x] `DELETE /user/{userId}/settings/linked-accounts/jellyfin`
+- [x] `POST /user/{userId}/settings/linked-accounts/jellyfin`
+- [x] `POST /user/{userId}/settings/linked-accounts/jellyfin/quickconnect`
+- [x] `DELETE /user/{userId}/settings/linked-accounts/plex`
+- [x] `POST /user/{userId}/settings/linked-accounts/plex`
+- [x] `GET /user/{userId}/settings/main`
+- [x] `POST /user/{userId}/settings/main`
+- [x] `GET /user/{userId}/settings/notifications`
+- [x] `POST /user/{userId}/settings/notifications`
+- [x] `GET /user/{userId}/settings/notifications/pushover/sounds`
+- [x] `GET /user/{userId}/settings/password`
+- [x] `POST /user/{userId}/settings/password`
+- [x] `GET /user/{userId}/settings/permissions`
+- [x] `POST /user/{userId}/settings/permissions`
+- [x] `GET /user/{userId}/watch_data`
+- [x] `GET /user/{userId}/watchlist`
+- [x] `POST /watchlist`
+- [x] `DELETE /watchlist/{tmdbId}`
+- [x] `GET /watchproviders/movies`
+- [x] `GET /watchproviders/regions`
+- [x] `GET /watchproviders/tv`
+
+Also outside /api/v1:
+
+- [x] `GET /avatarproxy/{jellyfinUserId}`
+- [x] `GET /imageproxy/{type}/{path}` (TMDB and TVDB pictures, when caching is on)
+- [x] `/api-docs` (the API documentation page, same files and script)
+- [x] Checking every request against seerr-api.yml, with the same error answers (same order, defaults, 400/401/404/405/415 wording)
+
+## Pages (93)
+
+- [x] `/`
+- [x] `/blocklist`
+- [x] `/book/{asin}`
+- [x] `/books`
+- [x] `/collection/{collectionId}`
+- [x] `/discover/movies`
+- [x] `/discover/movies/genre/{genreId}`
+- [x] `/discover/movies/genres`
+- [x] `/discover/movies/keyword`
+- [x] `/discover/movies/language/{language}`
+- [x] `/discover/movies/studio/{studioId}`
+- [x] `/discover/movies/upcoming`
+- [x] `/discover/trending`
+- [x] `/discover/tv`
+- [x] `/discover/tv/genre/{genreId}`
+- [x] `/discover/tv/genres`
+- [x] `/discover/tv/keyword`
+- [x] `/discover/tv/language/{language}`
+- [x] `/discover/tv/network/{networkId}`
+- [x] `/discover/tv/upcoming`
+- [x] `/discover/watchlist`
+- [x] `/issues`
+- [x] `/issues/{issueId}`
+- [x] `/login`
+- [x] `/login/plex/loading`
+- [x] `/movie/{movieId}`
+- [x] `/movie/{movieId}/cast`
+- [x] `/movie/{movieId}/crew`
+- [x] `/movie/{movieId}/recommendations`
+- [x] `/movie/{movieId}/similar`
+- [x] `/person/{personId}`
+- [x] `/profile`
+- [x] `/profile/settings`
+- [x] `/profile/settings/linked-accounts`
+- [x] `/profile/settings/main`
+- [x] `/profile/settings/notifications/discord`
+- [x] `/profile/settings/notifications/email`
+- [x] `/profile/settings/notifications/pushbullet`
+- [x] `/profile/settings/notifications/pushover`
+- [x] `/profile/settings/notifications/telegram`
+- [x] `/profile/settings/notifications/webpush`
+- [x] `/profile/settings/password`
+- [x] `/profile/settings/permissions`
+- [x] `/profile/watchlist`
+- [x] `/requests`
+- [x] `/requests/books`
+- [x] `/resetpassword`
+- [x] `/resetpassword/{guid}`
+- [x] `/search`
+- [x] `/settings`
+- [x] `/settings/about`
+- [x] `/settings/books`
+- [x] `/settings/jellyfin`
+- [x] `/settings/jobs`
+- [x] `/settings/logs`
+- [x] `/settings/main`
+- [x] `/settings/metadata`
+- [x] `/settings/network`
+- [x] `/settings/notifications/discord`
+- [x] `/settings/notifications/email`
+- [x] `/settings/notifications/gotify`
+- [x] `/settings/notifications/ntfy`
+- [x] `/settings/notifications/pushbullet`
+- [x] `/settings/notifications/pushover`
+- [x] `/settings/notifications/slack`
+- [x] `/settings/notifications/telegram`
+- [x] `/settings/notifications/webhook`
+- [x] `/settings/notifications/webpush`
+- [x] `/settings/plex`
+- [x] `/settings/services`
+- [x] `/settings/users`
+- [x] `/setup`
+- [x] `/tv/{tvId}`
+- [x] `/tv/{tvId}/cast`
+- [x] `/tv/{tvId}/crew`
+- [x] `/tv/{tvId}/recommendations`
+- [x] `/tv/{tvId}/similar`
+- [x] `/users`
+- [x] `/users/{userId}`
+- [x] `/users/{userId}/requests`
+- [x] `/users/{userId}/settings`
+- [x] `/users/{userId}/settings/linked-accounts`
+- [x] `/users/{userId}/settings/main`
+- [x] `/users/{userId}/settings/notifications/discord`
+- [x] `/users/{userId}/settings/notifications/email`
+- [x] `/users/{userId}/settings/notifications/pushbullet`
+- [x] `/users/{userId}/settings/notifications/pushover`
+- [x] `/users/{userId}/settings/notifications/telegram`
+- [x] `/users/{userId}/settings/notifications/webpush`
+- [x] `/users/{userId}/settings/password`
+- [x] `/users/{userId}/settings/permissions`
+- [x] `/users/{userId}/watchlist`
+
+## Everything else
+
+- [x] settings.json: read, merged with defaults and written like Seerr; all 8 settings migrations, in order, with the same log lines
+- [x] settings migration 0002 (Jellyfin/Emby API key)
+- [x] settings migration 0007 (Radarr and Sonarr tags)
+- [x] SQLite database: same tables; a new one opens in the original too
+- [x] Database migrations for databases from older versions (all 58, recorded from TypeORM and checked against it from every starting point)
+- [x] Overseerr merge: an Overseerr config folder is taken over once, as overseerrMerge.ts does
+- [x] Built-in Discover rows created at startup when missing
+- [x] PostgreSQL (DB_TYPE=postgres): the same DB_* settings (socket, SSL with CA and client certificates, pool size, timeout, query log), Seerr's 23 Postgres migrations as TypeORM runs them; checked against the same data in SQLite
+- [x] Sessions: same cookie and table, work in both versions
+- [x] API key (X-API-Key, X-API-User)
+- [x] Sign-in: local, Plex, Jellyfin, Emby, Quick Connect
+- [x] Password reset (API)
+- [x] Sign-in: add an email address after signing in (AddEmailModal page)
+- [x] All 37 languages from Seerr's translation files
+- [x] Image cache (same folders), avatar proxy, avatar change check
+- [x] Caches of other services, with statistics
+- [x] Update check against this fork
+- [x] Logs like Seerr (seerr-DATE.log and .machinelogs JSON for the logs page)
+- [x] Background jobs and their schedules
+- [x] Library scans: Plex, Jellyfin, Emby; Radarr and Sonarr scans; Tautulli
+- [x] TMDB, TVDB, Rotten Tomatoes, IMDb ratings, Audible, Listenarr, Audiobookshelf
+- [x] Requests, approvals, quotas, override rules, auto-requests from watchlists
+- [x] Notifications: Discord, email (with PGP), Gotify, ntfy, Pushbullet, Pushover, Slack, Telegram, webhook, web push
+- [x] Issues and comments, blocklist, watchlist
+- [x] CSRF protection (same cookies and tokens)
+- [x] Request bodies read like Express (100kb limit, gzip/deflate/br, the same JSON error messages)
+- [x] Errors from other services worded like Node (connect ECONNREFUSED ..., timeout of ...ms exceeded)
+- [x] Network settings: proxy with bypass rules, DNS cache with its statistics, IPv4 first
+- [x] Windows installer for this version: seerr.exe as the service (LocalService), updating the Node.js installer in place; tested at GitHub by installing over the published Node.js version, updating and removing
+- [x] Docker image (rust/Dockerfile): the same user, folder and port as the Node.js image
+- [x] Service worker and push notifications in the browser

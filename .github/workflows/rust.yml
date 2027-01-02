@@ -1,0 +1,176 @@
+# Tests the Rust version and builds it for Windows. Runs on the rust branch only.
+name: Rust
+
+on:
+  push:
+    branches: [rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    # A Postgres server for the tests that need one (DB_TYPE=postgres)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: seerr
+          POSTGRES_PASSWORD: seerr
+          POSTGRES_DB: seerr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seerr"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SEERR_TEST_POSTGRES: '1'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USER: seerr
+      DB_PASS: seerr
+      DB_NAME: seerr
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-linux-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-linux-
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      COMMIT_TAG: ${{ github.sha }}
+      BUILD_BRANCH: rust
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-windows-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-windows-
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked
+      - name: Check that it starts
+        run: |
+          $env:CONFIG_DIRECTORY = "$env:RUNNER_TEMP\seerr-config"
+          $process = Start-Process target\release\seerr.exe -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $status = Invoke-RestMethod http://127.0.0.1:5055/api/v1/status?checkUpdateAvailable=false; $ok = $true } catch {}
+          }
+          Stop-Process $process.Id
+          if (-not $ok) { throw 'It did not start' }
+          if ($status.commitTag -ne $env:COMMIT_TAG) { throw "Wrong version: $($status.commitTag)" }
+          "Memory when started: {0:N0} MB" -f ($process.PeakWorkingSet64 / 1MB)
+          "Program size: {0:N1} MB" -f ((Get-Item target\release\seerr.exe).Length / 1MB)
+      - name: Build the installer
+        run: |
+          Set-Content target\release\version.txt "2.0.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc /Qp "/DVersion=2.0.${{ github.run_number }}" "/DSource=$PWD\target\release" "/O$PWD\installer" windows\seerr.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem installer
+      - name: Get the published Node.js installer
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
+          $releases = Invoke-RestMethod "https://api.github.com/repos/${{ github.repository }}/releases?per_page=50" -Headers $headers
+          $node = $releases | Where-Object { $_.tag_name -like 'v1.*' } | Select-Object -First 1
+          $asset = $node.assets | Where-Object { $_.name -eq 'Seerr-Setup.exe' } | Select-Object -First 1
+          if ($asset) {
+            Invoke-WebRequest $asset.browser_download_url -OutFile "$env:RUNNER_TEMP\Seerr-Setup-node.exe"
+            "Earlier version: $($node.tag_name)"
+          }
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Install over the Node.js version, update and remove it
+        run: |
+          $earlier = "$env:RUNNER_TEMP\Seerr-Setup-node.exe"
+          if (Test-Path $earlier) { windows\test.ps1 -Setup "$PWD\installer\Seerr-Setup.exe" -Earlier $earlier }
+          else { windows\test.ps1 -Setup "$PWD\installer\Seerr-Setup.exe" }
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: seerr-windows
+          path: |
+            rust/target/release/seerr.exe
+            rust/installer/Seerr-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  docker:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4.4.1
+      - name: Build
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: rust/Dockerfile
+          platforms: linux/amd64
+          load: true
+          provenance: false
+          build-args: |
+            COMMIT_TAG=${{ github.sha }}
+            BUILD_BRANCH=rust
+          tags: seerr-rust:test
+          cache-from: type=gha,scope=rust
+          cache-to: type=gha,mode=max,scope=rust
+      - name: Check that it starts, with a volume as people use it
+        run: |
+          docker run -d --name seerr -p 5055:5055 -v seerr-config:/app/config seerr-rust:test
+          for _ in $(seq 60); do
+            if status=$(curl -fs http://localhost:5055/api/v1/status); then
+              echo "$status"
+              echo "$status" | grep -q "\"commitTag\":\"$GITHUB_SHA\"" || { echo "Wrong version"; exit 1; }
+              docker exec seerr ls -la /app/config
+              docker image ls seerr-rust:test
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs seerr
+          exit 1

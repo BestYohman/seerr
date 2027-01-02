@@ -1,0 +1,22 @@
+{
+  "rust.plex.waiting": "Waiting for Plex",
+  "rust.plex.waitingDescription": "Finish signing in on plex.tv, then try again.",
+  "rust.tryAgain": "Try Again",
+  "rust.quickConnect.done": "I've entered the code",
+  "rust.expand": "Expand",
+  "rust.season.episodes": "Show the episodes",
+  "rust.season.back": "Back to the series",
+  "rust.dialog.update": "Update Choices",
+  "rust.dialog.allSeasons": "All seasons",
+  "rust.dialog.allMovies": "All movies",
+  "rust.go": "Go",
+  "rust.dialog.allUsers": "All users",
+  "rust.actions": "Actions",
+  "rust.running": "Running",
+  "rust.job.bookSync": "Audiobook Request Sync",
+  "rust.library.toggle": "Scan this library",
+  "rust.rule.needCondition": "Choose at least one condition: users, genres, languages or keywords.",
+  "rust.rule.needSetting": "Choose at least one setting to change: root folder, quality profile or tags.",
+  "rust.slider.preview": "Show Preview",
+  "rust.slider.unsaved": "The new order is not saved yet. Press Save Changes to keep it."
+}
