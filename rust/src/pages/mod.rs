@@ -17,6 +17,7 @@ use crate::user::User;
 mod actions;
 pub mod badges;
 mod blocklist;
+mod books;
 pub mod browse;
 pub mod cards;
 mod companies;
@@ -41,7 +42,7 @@ mod users;
 pub mod widgets;
 
 pub fn router() -> Router<AppRef> {
-    let mut router = Router::new()
+    let router = Router::new()
         .route("/", get(discover::home))
         .route("/actions/{name}", post(actions::action))
         .route("/discover/movies", get(browse::movies))
@@ -73,6 +74,9 @@ pub fn router() -> Router<AppRef> {
         .route("/blocklist", get(blocklist::page))
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
+        .route("/books", get(books::search))
+        .route("/book/{asin}", get(books::details))
+        .route("/requests/books", get(books::requests))
         .route("/settings/logs", get(settings_system::logs))
         .route(
             "/settings/books",
@@ -290,14 +294,8 @@ pub fn router() -> Router<AppRef> {
         .route("/logout", post(login::logout))
         .route("/locale", post(login::set_locale))
         .route("/setup", get(setup));
-    // Seerr's other pages, until each is moved over
-    for path in NOT_YET {
-        router = router.route(path, get(not_yet));
-    }
     router
 }
-
-const NOT_YET: &[&str] = &["/book/{asin}", "/books", "/requests/books"];
 
 /// Where the lists of sections send their choice when there is no script
 async fn go(ctx: Ctx) -> Response {
@@ -645,13 +643,6 @@ pub fn see_other(to: &str, cookies: &[String]) -> Response {
         }
     }
     response
-}
-
-async fn not_yet(ctx: Ctx) -> Response {
-    if let Err(redirect) = ctx.guard() {
-        return redirect;
-    }
-    html(layout::not_yet(&ctx))
 }
 
 async fn setup(ctx: Ctx) -> Response {

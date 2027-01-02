@@ -1144,6 +1144,8 @@ pub async fn search(ctx: Ctx) -> Response {
             html! { (header) (cards::list_view(&ctx, &[], None)) },
         ));
     }
+    let books = super::books::matches(&ctx, &query).await;
+    let header = html! { (header) (books) };
     list_page_with(
         &ctx,
         &title,

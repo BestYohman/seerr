@@ -135,6 +135,29 @@
         /* keep the server's text */
       }
     });
+    // Lists of names, joined as the page's language joins them
+    if (window.Intl && Intl.ListFormat) {
+      var lists = new Intl.ListFormat(lang, { type: 'conjunction' });
+      root.querySelectorAll('[data-list]').forEach(function (el) {
+        try {
+          el.textContent = lists.format(
+            JSON.parse(el.getAttribute('data-list'))
+          );
+        } catch {
+          /* keep the server's text */
+        }
+      });
+    }
+    // A book cover that does not load shows the book icon instead
+    root.querySelectorAll('[data-cover] img').forEach(function (img) {
+      var swap = function () {
+        var icon = img.parentNode.querySelector('[data-cover-fallback]');
+        if (icon) icon.classList.remove('hidden');
+        img.remove();
+      };
+      if (img.complete && img.naturalWidth === 0) swap();
+      else img.addEventListener('error', swap);
+    });
     // Names of languages and countries in the page's language
     if (window.Intl && Intl.DisplayNames) {
       root.querySelectorAll('[data-display]').forEach(function (el) {
@@ -958,6 +981,8 @@
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var button = form.querySelector('button[type=submit]');
+        // Where the focus was, before the button is turned off
+        var from = document.activeElement;
         if (button) button.disabled = true;
         fetch(form.action, {
           method: 'POST',
@@ -970,7 +995,7 @@
           })
           .then(function (data) {
             if (data && data.message) toast(data.appearance, data.message);
-            return refresh();
+            return refresh(from);
           })
           .catch(function () {
             form.submit();
@@ -984,11 +1009,12 @@
 
   // Fetches this page again and swaps in the main part, keeping the focus
   // on the same control where it can
-  function refresh() {
+  function refresh(from) {
     var main = document.getElementById('main-content');
     if (!main) return Promise.resolve();
-    var active = document.activeElement;
+    var active = from || document.activeElement;
     var label = active && active.getAttribute('aria-label');
+    var key = active && active.getAttribute('data-focus-key');
     return fetch(location.href, { credentials: 'same-origin' })
       .then(function (r) {
         return r.text();
@@ -999,12 +1025,23 @@
         if (!fresh) return;
         main.innerHTML = fresh.innerHTML;
         wire(main);
-        if (label) {
-          var again = main.querySelector(
-            '[aria-label="' + label.replace(/"/g, '\\"') + '"]'
+        var again = label
+          ? main.querySelector(
+              '[aria-label="' + label.replace(/"/g, '\\"') + '"]'
+            )
+          : null;
+        // A control that went away, such as a Request button: the focus goes
+        // to what belongs to the same thing, such as its title
+        if (!again && key) {
+          var same = main.querySelectorAll(
+            '[data-focus-key="' + key.replace(/"/g, '\\"') + '"]'
           );
-          if (again) again.focus();
+          again =
+            Array.prototype.filter.call(same, function (el) {
+              return el.tagName === active.tagName;
+            })[0] || same[0];
         }
+        if (again) again.focus();
       });
   }
 

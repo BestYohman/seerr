@@ -240,6 +240,56 @@ pub async fn action(
             200..=299 => ("", String::new()),
             _ => ("error", plain("components.RequestCard.failedretry")),
         },
+        "book-request" => {
+            let body = json!({ "asin": field("asin"), "anotherRecording": field("anotherRecording") == "true" });
+            match ctx.api("POST", "/book/request", Some(&body)).await {
+                (200..=299, v) => {
+                    let key = if v["status"] == 1 {
+                        "pending"
+                    } else {
+                        "approved"
+                    };
+                    (
+                        "success",
+                        strong(&format!("components.Books.BookRequestButton.{key}")),
+                    )
+                }
+                (_, v) => {
+                    let reason = v["message"].as_str().unwrap_or("");
+                    (
+                        "error",
+                        format!(
+                            "{} {}",
+                            strong("components.Books.BookRequestButton.failed"),
+                            maud::html! { (reason) }.into_string()
+                        )
+                        .trim()
+                        .to_string(),
+                    )
+                }
+            }
+        }
+        "book-approve" | "book-decline" | "book-send-again" | "book-delete" => {
+            let (method, path, key) = match name.as_str() {
+                "book-approve" => ("POST", format!("/book/request/{id}/approve"), "approved"),
+                "book-decline" => ("POST", format!("/book/request/{id}/decline"), "declined"),
+                "book-send-again" => ("POST", format!("/book/request/{id}/approve"), "sent"),
+                _ => ("DELETE", format!("/book/request/{id}"), "deleted"),
+            };
+            match ctx.api(method, &path, None).await {
+                (200..=299, _) => (
+                    "success",
+                    strong(&format!("components.Books.BookRequestItem.{key}")),
+                ),
+                (_, v) => (
+                    "error",
+                    v["message"]
+                        .as_str()
+                        .map(|m| maud::html! { (m) }.into_string())
+                        .unwrap_or_else(|| plain("components.Books.BookRequestItem.error")),
+                ),
+            }
+        }
         "request-delete" => {
             ctx.api("DELETE", &format!("/request/{id}"), None).await;
             ("", String::new())
