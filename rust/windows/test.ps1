@@ -75,7 +75,7 @@ Assert ($LASTEXITCODE -eq 0) 'a person can be added'
 Start-Service Seerr
 & "$app\wait.ps1"
 $login = SignIn
-Assert ($login.email -eq 'admin@seerr.dev') 'signing in works'
+Assert ($login.id -eq 1) 'signing in works'
 $logs = Invoke-RestMethod "$url/api/v1/settings/logs?take=5" -WebSession $session
 Assert ($logs.results.Count -gt 0) 'the log page has something to show'
 $books = Invoke-RestMethod "$url/api/v1/settings/books" -WebSession $session
@@ -84,7 +84,7 @@ Assert ($books.listenarr.enabled -eq $false) 'the audiobook settings are there'
 # Installing again, as an update does
 Assert ((Install) -eq 0) 'updates'
 $login = SignIn
-Assert ($login.email -eq 'admin@seerr.dev') 'and keeps the people and settings'
+Assert ($login.id -eq 1) 'and keeps the people and settings'
 Assert ((Get-CimInstance Win32_Service -Filter "Name='Seerr'").State -eq 'Running') 'and runs'
 
 # The updater from the Start menu knows this is the newest it can have
