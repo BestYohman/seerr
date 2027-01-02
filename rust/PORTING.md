@@ -369,5 +369,6 @@ Also outside /api/v1:
 - [x] Request bodies read like Express (100kb limit, gzip/deflate/br, the same JSON error messages)
 - [x] Errors from other services worded like Node (connect ECONNREFUSED ..., timeout of ...ms exceeded)
 - [x] Network settings: proxy with bypass rules, DNS cache with its statistics, IPv4 first
-- [ ] Windows installer for this version
+- [x] Windows installer for this version: seerr.exe as the service (LocalService), updating the Node.js installer in place; tested at GitHub by installing over the published Node.js version, updating and removing
+- [x] Docker image (rust/Dockerfile): the same user, folder and port as the Node.js image
 - [x] Service worker and push notifications in the browser

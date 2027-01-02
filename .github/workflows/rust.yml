@@ -135,3 +135,42 @@ jobs:
             rust/installer/Seerr-Setup.exe
           if-no-files-found: error
           retention-days: 14
+
+  docker:
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4.4.1
+      - name: Build
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: rust/Dockerfile
+          platforms: linux/amd64
+          load: true
+          provenance: false
+          build-args: |
+            COMMIT_TAG=${{ github.sha }}
+            BUILD_BRANCH=rust
+          tags: seerr-rust:test
+          cache-from: type=gha,scope=rust
+          cache-to: type=gha,mode=max,scope=rust
+      - name: Check that it starts, with a volume as people use it
+        run: |
+          docker run -d --name seerr -p 5055:5055 -v seerr-config:/app/config seerr-rust:test
+          for _ in $(seq 60); do
+            if status=$(curl -fs http://localhost:5055/api/v1/status); then
+              echo "$status"
+              echo "$status" | grep -q "\"commitTag\":\"$GITHUB_SHA\"" || { echo "Wrong version"; exit 1; }
+              docker exec seerr ls -la /app/config
+              docker image ls seerr-rust:test
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs seerr
+          exit 1
