@@ -42,7 +42,7 @@ pub fn document(ctx: &Ctx, title: &str, body_class: &str, content: Markup) -> Ma
                 meta name="application-name" content=(app_title);
                 script src={ "/assets/seerr.js?v=" (ASSET_VERSION) } defer {}
             }
-            body class=(body_class) { (content) }
+            body class=(body_class) data-user=[ctx.viewer.user.as_ref().map(|u| u.id)] { (content) }
         }
     }
 }

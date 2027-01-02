@@ -1374,6 +1374,268 @@
     });
   }
 
+  // Push notifications in this browser, as Seerr's ServiceWorkerSetup and
+  // pushSubscriptionHelpers: the service worker is registered for anyone
+  // signed in, and a subscription turned on here is checked on each visit
+  var pushStore = {
+    get: function () {
+      try {
+        return localStorage.getItem('pushNotificationsEnabled');
+      } catch {
+        return null;
+      }
+    },
+    set: function (v) {
+      try {
+        localStorage.setItem('pushNotificationsEnabled', v);
+      } catch {
+        // Storage can be off; the setting is then only for this visit
+      }
+    },
+  };
+  function xsrf() {
+    var m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function api(method, path, body) {
+    var headers = { Accept: 'application/json' };
+    var token = xsrf();
+    if (token) headers['X-XSRF-TOKEN'] = token;
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch('/api/v1' + path, {
+      method: method,
+      credentials: 'same-origin',
+      headers: headers,
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.status === 204
+        ? null
+        : r.json().catch(function () {
+            return null;
+          });
+    });
+  }
+  function keyBytes(base64String) {
+    var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    var raw = atob(
+      (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+    );
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  var publicSettings = null;
+  function settings() {
+    if (!publicSettings) publicSettings = api('GET', '/settings/public');
+    return publicSettings;
+  }
+  function pushReady() {
+    return navigator.serviceWorker.ready.then(function (registration) {
+      return registration.pushManager
+        .getSubscription()
+        .then(function (subscription) {
+          return { registration: registration, subscription: subscription };
+        });
+    });
+  }
+  function verifyPush(userId) {
+    return Promise.all([pushReady(), settings()])
+      .then(function (both) {
+        var subscription = both[0].subscription;
+        var current = both[1];
+        if (!subscription) return false;
+        var key =
+          subscription.options && subscription.options.applicationServerKey;
+        if (!(key instanceof ArrayBuffer)) return false;
+        if (
+          new Uint8Array(key).toString() !==
+          keyBytes(current.vapidPublic || '').toString()
+        )
+          return false;
+        return api(
+          'GET',
+          '/user/' +
+            userId +
+            '/pushSubscription/' +
+            encodeURIComponent(subscription.endpoint)
+        ).then(function (data) {
+          return !!data && data.endpoint === subscription.endpoint;
+        });
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+  function unsubscribePush(endpoint) {
+    return pushReady().then(function (p) {
+      if (!p.subscription) return null;
+      var current = p.subscription.endpoint;
+      if (!endpoint || endpoint === current) {
+        return p.subscription.unsubscribe().then(function () {
+          return current;
+        });
+      }
+      return null;
+    });
+  }
+  function subscribePush(current) {
+    if (!current.enablePushRegistration) return Promise.resolve(false);
+    return pushReady()
+      .then(function (p) {
+        return p.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: current.vapidPublic,
+        });
+      })
+      .then(function (subscription) {
+        var json = subscription.toJSON();
+        if (!json.keys || !json.keys.p256dh || !json.keys.auth) return false;
+        return api('POST', '/user/registerPushSubscription', {
+          endpoint: json.endpoint,
+          p256dh: json.keys.p256dh,
+          auth: json.keys.auth,
+          userAgent: navigator.userAgent,
+        }).then(function () {
+          return true;
+        });
+      });
+  }
+  function verifyAndResubscribe(userId) {
+    return Promise.all([pushReady(), settings(), verifyPush(userId)]).then(
+      function (all) {
+        var subscription = all[0].subscription;
+        var current = all[1];
+        if (all[2]) return true;
+        if (!current.enablePushRegistration) return false;
+        // A subscription here that isn't this user's (or has old keys) goes first
+        return (subscription ? unsubscribePush() : Promise.resolve(null)).then(
+          function (oldEndpoint) {
+            return subscribePush(current).then(function (ok) {
+              if (oldEndpoint) {
+                api(
+                  'DELETE',
+                  '/user/' +
+                    userId +
+                    '/pushSubscription/' +
+                    encodeURIComponent(oldEndpoint)
+                ).catch(function () {});
+              }
+              return ok;
+            });
+          }
+        );
+      }
+    );
+  }
+
+  // The Enable / Disable button on the web push page of a user's settings,
+  // and the device list under it: this browser's subscription comes first and
+  // can't be deleted from there, as Seerr's DeviceItem
+  function pushWorks() {
+    return (
+      'serviceWorker' in navigator &&
+      'PushManager' in window &&
+      !!document.body.getAttribute('data-user')
+    );
+  }
+  function markThisDevice(root) {
+    var list = root.querySelector('[data-devices]');
+    if (!list || !pushWorks()) return;
+    pushReady().then(function (p) {
+      var mine = p.subscription ? p.subscription.endpoint : null;
+      var rows = list.querySelectorAll('[data-endpoint]');
+      rows.forEach(function (row) {
+        var here = !!mine && row.getAttribute('data-endpoint') === mine;
+        var active = row.querySelector('[data-active-subscription]');
+        var del = row.querySelector('[data-delete-subscription]');
+        if (active) active.classList.toggle('hidden', !here);
+        if (del) del.classList.toggle('hidden', here);
+        if (here && rows[0] !== row) list.insertBefore(row, rows[0]);
+      });
+    });
+  }
+  function wirePush(root) {
+    markThisDevice(root);
+    var button = root.querySelector('[data-webpush-toggle]');
+    if (!button) return;
+    var userId = button.getAttribute('data-webpush-toggle');
+    var on = false;
+    var busy = false;
+    var show = function (value) {
+      on = value;
+      button.className = button.getAttribute(
+        value ? 'data-class-on' : 'data-class-off'
+      );
+      button
+        .querySelector('[data-webpush-icon-on]')
+        .classList.toggle('hidden', !value);
+      button
+        .querySelector('[data-webpush-icon-off]')
+        .classList.toggle('hidden', value);
+      button.querySelector('[data-webpush-label]').textContent =
+        button.getAttribute(value ? 'data-disable-text' : 'data-enable-text');
+    };
+    if (!pushWorks()) return;
+    button.disabled = false;
+    verifyPush(userId).then(function (value) {
+      show(value);
+      if (pushStore.get() === null) pushStore.set(value ? 'true' : 'false');
+    });
+    button.addEventListener('click', function () {
+      if (busy) return;
+      busy = true;
+      var wasOn = on;
+      var work;
+      if (!wasOn) {
+        work = verifyAndResubscribe(userId).then(function (ok) {
+          if (!ok) throw new Error('Subscription failed');
+          pushStore.set('true');
+          show(true);
+          toast('success', button.getAttribute('data-enabled-toast'));
+        });
+      } else {
+        // Only this browser's subscription, and only when it is this user's:
+        // another user of the same browser keeps theirs
+        work = verifyPush(userId).then(function (owns) {
+          return (owns ? unsubscribePush() : Promise.resolve(null)).then(
+            function (endpoint) {
+              pushStore.set('false');
+              show(false);
+              var gone =
+                owns && endpoint
+                  ? api(
+                      'DELETE',
+                      '/user/' +
+                        userId +
+                        '/pushSubscription/' +
+                        encodeURIComponent(endpoint)
+                    ).catch(function () {})
+                  : Promise.resolve();
+              return gone.then(function () {
+                toast('success', button.getAttribute('data-disabled-toast'));
+              });
+            }
+          );
+        });
+      }
+      work
+        .catch(function () {
+          toast(
+            'error',
+            button.getAttribute(
+              wasOn ? 'data-disable-error' : 'data-enable-error'
+            )
+          );
+        })
+        .then(function () {
+          busy = false;
+          // The device list shows the change
+          return refresh(button);
+        });
+    });
+  }
+
   function wire(root) {
     formatTimes(root);
     wireTips(root);
@@ -1396,6 +1658,7 @@
     wireSliders(root);
     wireAsyncForms(root);
     wireLoadMore(root);
+    wirePush(root);
   }
 
   ready(function () {
@@ -1482,6 +1745,29 @@
           if (form) form.submit();
         });
       });
+
+    // The service worker, for anyone signed in; a subscription turned on in
+    // this browser is checked on each visit and made again when it went stale
+    var pushUser = document.body.getAttribute('data-user');
+    if ('serviceWorker' in navigator && pushUser) {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then(function () {
+          var enabled = pushStore.get() === 'true';
+          if (
+            enabled &&
+            window.Notification &&
+            Notification.permission !== 'granted'
+          ) {
+            // Permission was taken back in the browser
+            pushStore.set('false');
+            return;
+          }
+          if (!enabled || !pushWorks()) return;
+          verifyAndResubscribe(pushUser).catch(function () {});
+        })
+        .catch(function () {});
+    }
 
     // Quick Connect: signs in by itself once the code is entered on the other device
     var qc = document.querySelector('form[data-quickconnect]');

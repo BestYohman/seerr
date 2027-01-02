@@ -1608,6 +1608,28 @@ fn ext_logo(name: &str) -> Markup {
 }
 
 /// A simple reading of a browser's description, for the device list
+/// The device a browser said it runs on, as ua-parser-js names it: Apple's
+/// own (iPhone, iPad, Macintosh) or the model an Android phone gives
+fn device_model(ua: &str) -> Option<String> {
+    for (mark, name) in [
+        ("iPad", "iPad"),
+        ("iPhone", "iPhone"),
+        ("iPod", "iPod"),
+        ("Macintosh", "Macintosh"),
+    ] {
+        if ua.contains(mark) {
+            return Some(name.to_string());
+        }
+    }
+    static ANDROID: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"Android[^;)]*;(?:\s*[a-z]{2}[-_][a-zA-Z]{2};)?\s*([^;)]+?)(?:\s+Build/[^;)]*)?\s*[;)]").expect("valid")
+    });
+    ANDROID
+        .captures(ua)
+        .map(|c| c[1].trim().to_string())
+        .filter(|m| !m.is_empty() && m != "wv" && m != "Mobile")
+}
+
 fn user_agent(
     ua: &str,
 ) -> (
@@ -2016,7 +2038,10 @@ async fn notifications(
     let webpush_button = html! {
         @if agent == "webpush" {
             span class="ml-3 inline-flex rounded-md shadow-sm" {
-                button type="button" class=(widgets::button_class(Look::Primary, Size::Md, "")) data-webpush-toggle=(uid)
+                // Turned on by the script, which does the subscribing
+                button type="button" class=(widgets::button_class(Look::Primary, Size::Md, "")) data-webpush-toggle=(uid) disabled
+                    data-focus-key="webpush-toggle"
+                    data-class-on=(widgets::button_class(Look::Danger, Size::Md, "")) data-class-off=(widgets::button_class(Look::Primary, Size::Md, ""))
                     data-enable-text=(tt!(lang, &format!("{ws}.enablewebpush"))) data-disable-text=(tt!(lang, &format!("{ws}.disablewebpush")))
                     data-enabled-toast=(tt!(lang, &format!("{ws}.webpushhasbeenenabled"))) data-disabled-toast=(tt!(lang, &format!("{ws}.webpushhasbeendisabled")))
                     data-enable-error=(tt!(lang, &format!("{ws}.enablingwebpusherror"))) data-disable-error=(tt!(lang, &format!("{ws}.disablingwebpusherror"))) {
@@ -2122,7 +2147,9 @@ async fn notifications(
                                                 div class="pt-0.5 text-xs font-medium text-white sm:pt-1" {
                                                     @if let Some(c) = d["createdAt"].as_str() { (badges::time(c, "date")) } @else { "N/A" }
                                                 }
-                                                div class="mr-2 min-w-0 truncate text-lg font-bold text-white hover:underline xl:text-xl" { (t!(lang, &format!("{ws}.unknown"))) }
+                                                div class="mr-2 min-w-0 truncate text-lg font-bold text-white hover:underline xl:text-xl" {
+                                                    @if let Some(model) = device_model(ua) { (model) } @else { (t!(lang, &format!("{ws}.unknown"))) }
+                                                }
                                             }
                                         }
                                         div class="z-10 ml-4 mt-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0" {
@@ -2187,6 +2214,35 @@ pub async fn user_notifications_post(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_models() {
+        assert_eq!(
+            super::device_model("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36")
+                .as_deref(),
+            Some("Pixel 7")
+        );
+        assert_eq!(
+            super::device_model(
+                "Mozilla/5.0 (Linux; Android 12; SM-G991B Build/SP1A.210812.016; wv) AppleWebKit"
+            )
+            .as_deref(),
+            Some("SM-G991B")
+        );
+        assert_eq!(
+            super::device_model("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)")
+                .as_deref(),
+            Some("iPhone")
+        );
+        assert_eq!(
+            super::device_model("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)").as_deref(),
+            Some("Macintosh")
+        );
+        assert_eq!(
+            super::device_model("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120"),
+            None
+        );
+    }
 
     #[test]
     fn reads_browser_descriptions() {
