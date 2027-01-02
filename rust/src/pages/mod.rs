@@ -42,7 +42,7 @@ mod users;
 pub mod widgets;
 
 pub fn router() -> Router<AppRef> {
-    let router = Router::new()
+    Router::new()
         .route("/", get(discover::home))
         .route("/actions/{name}", post(actions::action))
         .route("/discover/movies", get(browse::movies))
@@ -293,8 +293,7 @@ pub fn router() -> Router<AppRef> {
         )
         .route("/logout", post(login::logout))
         .route("/locale", post(login::set_locale))
-        .route("/setup", get(setup));
-    router
+        .route("/setup", get(setup))
 }
 
 /// Where the lists of sections send their choice when there is no script

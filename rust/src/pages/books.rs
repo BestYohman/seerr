@@ -559,9 +559,7 @@ pub async fn details(ctx: Ctx, Path(asin): Path<String>) -> Response {
                 h2 id="book-requests" class="slider-title mb-4" { (m("requests")) }
                 ul role="list" class="space-y-4" {
                     @for r in &requests {
-                        @let mut r = r.clone();
-                        @let _ = { if r["book"].is_null() { r["book"] = book.clone(); } };
-                        li { (request_item(&ctx, &r, true)) }
+                        li { (request_item(&ctx, &with_book(r, &book), true)) }
                     }
                 }
             }
@@ -578,6 +576,15 @@ pub async fn details(ctx: Ctx, Path(asin): Path<String>) -> Response {
         p class="mt-8" { a href="/books" class="text-indigo-400 hover:underline" { (t!(lang, "components.Books.books")) } }
     };
     ctx.render(layout::page(&ctx, &title, content))
+}
+
+/// A request with its book, as the book's own page knows it
+fn with_book(request: &Value, book: &Value) -> Value {
+    let mut r = request.clone();
+    if r["book"].is_null() {
+        r["book"] = book.clone();
+    }
+    r
 }
 
 /// BookRequestItem
