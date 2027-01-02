@@ -100,9 +100,38 @@ jobs:
           if ($status.commitTag -ne $env:COMMIT_TAG) { throw "Wrong version: $($status.commitTag)" }
           "Memory when started: {0:N0} MB" -f ($process.PeakWorkingSet64 / 1MB)
           "Program size: {0:N1} MB" -f ((Get-Item target\release\seerr.exe).Length / 1MB)
+      - name: Build the installer
+        run: |
+          Set-Content target\release\version.txt "2.0.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc /Qp "/DVersion=2.0.${{ github.run_number }}" "/DSource=$PWD\target\release" "/O$PWD\installer" windows\seerr.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem installer
+      - name: Get the published Node.js installer
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
+          $releases = Invoke-RestMethod "https://api.github.com/repos/${{ github.repository }}/releases?per_page=50" -Headers $headers
+          $node = $releases | Where-Object { $_.tag_name -like 'v1.*' } | Select-Object -First 1
+          $asset = $node.assets | Where-Object { $_.name -eq 'Seerr-Setup.exe' } | Select-Object -First 1
+          if ($asset) {
+            Invoke-WebRequest $asset.browser_download_url -OutFile "$env:RUNNER_TEMP\Seerr-Setup-node.exe"
+            "Earlier version: $($node.tag_name)"
+          }
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Install over the Node.js version, update and remove it
+        run: |
+          $earlier = "$env:RUNNER_TEMP\Seerr-Setup-node.exe"
+          if (Test-Path $earlier) { windows\test.ps1 -Setup "$PWD\installer\Seerr-Setup.exe" -Earlier $earlier }
+          else { windows\test.ps1 -Setup "$PWD\installer\Seerr-Setup.exe" }
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: seerr-windows
-          path: rust/target/release/seerr.exe
+          path: |
+            rust/target/release/seerr.exe
+            rust/installer/Seerr-Setup.exe
           if-no-files-found: error
           retention-days: 14
