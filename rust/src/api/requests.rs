@@ -424,6 +424,9 @@ pub async fn update(
         existing.extend(seasons_of(&app, r.id).await.iter().map(|s| s.season_number));
     }
     let current_rows = seasons_of(&app, request.id).await;
+    // Seerr counts the seasons when it loads the request, so its answer keeps
+    // the count from before the change
+    let count_before = current_rows.len();
     let current: Vec<i64> = current_rows.iter().map(|s| s.season_number).collect();
     let covered: Vec<i64> = media
         .seasons(&app.db)
@@ -488,7 +491,11 @@ pub async fn update(
         save(&app.db, &mut s).await.map_err(fail)?;
     }
     save_request(&app, &mut request).await.map_err(fail)?;
-    Ok(Json(request_json(&app, &request).await))
+    let mut out = request_json(&app, &request).await;
+    if let Some(o) = out.as_object_mut() {
+        o.insert("seasonCount".into(), json!(count_before));
+    }
+    Ok(Json(out))
 }
 
 pub async fn remove(
@@ -579,10 +586,17 @@ pub async fn set_status(
             "Only pending requests can be approved or declined.",
         ));
     }
+    // The media in the answer is the one loaded with the request, before the
+    // change moved its status on
+    let media_before = request_json(&app, &request).await.get("media").cloned();
     request.status = new as i64;
     request.modified_by_id = Some(user.id);
     save_request(&app, &mut request)
         .await
         .map_err(|_| ApiError::message(404, "Request not found."))?;
-    Ok(Json(request_json(&app, &request).await))
+    let mut out = request_json(&app, &request).await;
+    if let (Some(o), Some(media)) = (out.as_object_mut(), media_before) {
+        o.insert("media".into(), media);
+    }
+    Ok(Json(out))
 }

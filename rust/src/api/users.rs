@@ -650,6 +650,16 @@ pub async fn delete_user(
         find_where(&app.db, r#""requestedById" = $1"#, &[json!(user.id)])
             .await
             .map_err(fail)?;
+    // Seerr loads the user with their requests and answers with them as removed
+    // (TypeORM takes the ids off removed rows); each has its media without seasons
+    let mut removed = Vec::with_capacity(requests.len());
+    for r in &requests {
+        let mut j = crate::requests::list_shape(request_json(&app, r).await);
+        if let Some(o) = j.as_object_mut() {
+            o.shift_remove("id");
+        }
+        removed.push(j);
+    }
     for r in &requests {
         remove_request(&app, r).await.map_err(fail)?;
     }
@@ -657,7 +667,11 @@ pub async fn delete_user(
         .execute(r#"DELETE FROM "user" WHERE "id" = $1"#, &[json!(user.id)])
         .await
         .map_err(|e| fail(e.into()))?;
-    Ok(Json(user.filtered()))
+    let mut out = user.filtered();
+    if let Some(o) = out.as_object_mut() {
+        o.insert("requests".into(), Value::Array(removed));
+    }
+    Ok(Json(out))
 }
 
 pub async fn import_from_plex(

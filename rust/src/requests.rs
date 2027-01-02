@@ -1725,6 +1725,10 @@ pub fn created_shape(mut j: Value, media: Option<Map<String, Value>>) -> Value {
     if let Some(media) = o.get_mut("media").and_then(Value::as_object_mut) {
         media.remove("seasons");
     }
+    // A request that was not approved has no modifiedBy (it stays undefined)
+    if o.get("modifiedBy").is_some_and(Value::is_null) {
+        o.remove("modifiedBy");
+    }
     let requested_by = o.get("requestedBy").and_then(|u| u["id"].as_i64());
     for who in ["requestedBy", "modifiedBy"] {
         if let Some(user) = o.get_mut(who).and_then(Value::as_object_mut)
