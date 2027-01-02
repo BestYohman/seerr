@@ -3,8 +3,6 @@
   "rust.plex.waitingDescription": "Finish signing in on plex.tv, then try again.",
   "rust.tryAgain": "Try Again",
   "rust.quickConnect.done": "I've entered the code",
-  "rust.quickConnect.waiting": "Waiting for the code to be entered",
-  "rust.quickConnect.signingIn": "Code accepted. Signing in…",
   "rust.expand": "Expand",
   "rust.season.episodes": "Show the episodes",
   "rust.season.back": "Back to the series",
@@ -18,5 +16,7 @@
   "rust.job.bookSync": "Audiobook Request Sync",
   "rust.library.toggle": "Scan this library",
   "rust.rule.needCondition": "Choose at least one condition: users, genres, languages or keywords.",
-  "rust.rule.needSetting": "Choose at least one setting to change: root folder, quality profile or tags."
+  "rust.rule.needSetting": "Choose at least one setting to change: root folder, quality profile or tags.",
+  "rust.slider.preview": "Show Preview",
+  "rust.slider.unsaved": "The new order is not saved yet. Press Save Changes to keep it."
 }

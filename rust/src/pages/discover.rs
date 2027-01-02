@@ -364,7 +364,7 @@ pub async fn home(ctx: Ctx) -> axum::response::Response {
     ))
 }
 
-async fn slider_row(ctx: &Ctx, s: &Value, upcoming: &str) -> Markup {
+pub(crate) async fn slider_row(ctx: &Ctx, s: &Value, upcoming: &str) -> Markup {
     let lang = ctx.lang();
     let id = s["id"].as_i64().unwrap_or(0);
     let data = s["data"].as_str().unwrap_or("");

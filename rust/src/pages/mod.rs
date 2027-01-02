@@ -21,6 +21,7 @@ mod books;
 pub mod browse;
 pub mod cards;
 mod companies;
+mod customize;
 pub mod discover;
 pub mod forms;
 mod issues;
@@ -75,6 +76,10 @@ pub fn router() -> Router<AppRef> {
         .route("/blocklist", get(blocklist::page))
         .route("/requests", get(requests::all))
         .route("/users", get(users::list))
+        .route(
+            "/discover/customize",
+            get(customize::page).post(customize::post),
+        )
         .route("/books", get(books::search))
         .route("/book/{asin}", get(books::details))
         .route("/requests/books", get(books::requests))

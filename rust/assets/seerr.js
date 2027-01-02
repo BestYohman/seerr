@@ -599,6 +599,49 @@
   // Settings pages: parts shown by other fields, copy buttons, importing
   // and clearing blocklisted tags, notification agents
   function wireSettings(root) {
+    // Discover rows move up and down without a trip to the server; the
+    // order is saved with Save
+    root.querySelectorAll('[data-slider-list]').forEach(function (list) {
+      var update = function () {
+        var rows = list.querySelectorAll('[data-slider-row]');
+        rows.forEach(function (row, i) {
+          row.querySelector('[data-move="up"]').disabled = i === 0;
+          row.querySelector('[data-move="down"]').disabled =
+            i === rows.length - 1;
+        });
+      };
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-move]');
+        if (!b) return;
+        e.preventDefault();
+        var row = b.closest('[data-slider-row]');
+        var up = b.getAttribute('data-move') === 'up';
+        var other = up ? row.previousElementSibling : row.nextElementSibling;
+        if (!other) return;
+        if (up) other.before(row);
+        else other.after(row);
+        update();
+        // The focus stays on the button, or the other one at an end
+        var again = row.querySelector(
+          '[data-move="' + (up ? 'up' : 'down') + '"]'
+        );
+        if (again.disabled)
+          again = row.querySelector(
+            '[data-move="' + (up ? 'down' : 'up') + '"]'
+          );
+        again.focus();
+        var live = document.getElementById('toasts');
+        if (live && b.getAttribute('aria-label')) {
+          var note = document.createElement('span');
+          note.className = 'sr-only';
+          note.textContent = b.getAttribute('aria-label');
+          live.appendChild(note);
+          setTimeout(function () {
+            note.remove();
+          }, 3000);
+        }
+      });
+    });
     // Ticking a notification type turns the agent on
     root.querySelectorAll('input[data-auto-enable]').forEach(function (on) {
       var form = on.closest('form');
@@ -682,7 +725,9 @@
           if (m[2] === ':on') return f.checked;
           if (m[2] === ':off') return !f.checked;
           var value = f.type === 'checkbox' ? String(f.checked) : f.value;
-          return m[2] === '=' ? value === m[3] : value !== m[3];
+          // Several values: field=a|b
+          var any = m[3].split('|').indexOf(value) >= 0;
+          return m[2] === '=' ? any : !any;
         });
         part.classList.toggle('hidden', !show);
       };
