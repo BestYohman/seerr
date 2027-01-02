@@ -248,8 +248,8 @@ Also outside /api/v1:
 
 - [x] `/`
 - [x] `/blocklist`
-- [ ] `/book/{asin}`
-- [ ] `/books`
+- [x] `/book/{asin}`
+- [x] `/books`
 - [x] `/collection/{collectionId}`
 - [x] `/discover/movies`
 - [x] `/discover/movies/genre/{genreId}`
@@ -291,32 +291,32 @@ Also outside /api/v1:
 - [x] `/profile/settings/permissions`
 - [x] `/profile/watchlist`
 - [x] `/requests`
-- [ ] `/requests/books`
-- [ ] `/resetpassword`
-- [ ] `/resetpassword/{guid}`
+- [x] `/requests/books`
+- [x] `/resetpassword`
+- [x] `/resetpassword/{guid}`
 - [x] `/search`
-- [ ] `/settings`
-- [ ] `/settings/about`
-- [ ] `/settings/books`
-- [ ] `/settings/jellyfin`
-- [ ] `/settings/jobs`
-- [ ] `/settings/logs`
-- [ ] `/settings/main`
-- [ ] `/settings/metadata`
-- [ ] `/settings/network`
-- [ ] `/settings/notifications/discord`
-- [ ] `/settings/notifications/email`
-- [ ] `/settings/notifications/gotify`
-- [ ] `/settings/notifications/ntfy`
-- [ ] `/settings/notifications/pushbullet`
-- [ ] `/settings/notifications/pushover`
-- [ ] `/settings/notifications/slack`
-- [ ] `/settings/notifications/telegram`
-- [ ] `/settings/notifications/webhook`
-- [ ] `/settings/notifications/webpush`
-- [ ] `/settings/plex`
-- [ ] `/settings/services`
-- [ ] `/settings/users`
+- [x] `/settings`
+- [x] `/settings/about`
+- [x] `/settings/books`
+- [x] `/settings/jellyfin`
+- [x] `/settings/jobs`
+- [x] `/settings/logs`
+- [x] `/settings/main`
+- [x] `/settings/metadata`
+- [x] `/settings/network`
+- [x] `/settings/notifications/discord`
+- [x] `/settings/notifications/email`
+- [x] `/settings/notifications/gotify`
+- [x] `/settings/notifications/ntfy`
+- [x] `/settings/notifications/pushbullet`
+- [x] `/settings/notifications/pushover`
+- [x] `/settings/notifications/slack`
+- [x] `/settings/notifications/telegram`
+- [x] `/settings/notifications/webhook`
+- [x] `/settings/notifications/webpush`
+- [x] `/settings/plex`
+- [x] `/settings/services`
+- [x] `/settings/users`
 - [x] `/setup`
 - [x] `/tv/{tvId}`
 - [x] `/tv/{tvId}/cast`
@@ -345,13 +345,15 @@ Also outside /api/v1:
 - [x] settings migration 0002 (Jellyfin/Emby API key)
 - [x] settings migration 0007 (Radarr and Sonarr tags)
 - [x] SQLite database: same tables; a new one opens in the original too
-- [ ] Database migrations for databases from older versions (58 in Seerr)
+- [x] Database migrations for databases from older versions (all 58, recorded from TypeORM and checked against it from every starting point)
+- [x] Overseerr merge: an Overseerr config folder is taken over once, as overseerrMerge.ts does
+- [x] Built-in Discover rows created at startup when missing
 - [ ] PostgreSQL (DB_TYPE=postgres)
 - [x] Sessions: same cookie and table, work in both versions
 - [x] API key (X-API-Key, X-API-User)
 - [x] Sign-in: local, Plex, Jellyfin, Emby, Quick Connect
 - [x] Password reset (API)
-- [ ] Sign-in: add an email address after signing in (AddEmailModal page)
+- [x] Sign-in: add an email address after signing in (AddEmailModal page)
 - [x] All 37 languages from Seerr's translation files
 - [x] Image cache (same folders), avatar proxy, avatar change check
 - [x] Caches of other services, with statistics
@@ -368,4 +370,4 @@ Also outside /api/v1:
 - [x] Errors from other services worded like Node (connect ECONNREFUSED ..., timeout of ...ms exceeded)
 - [x] Network settings: proxy with bypass rules, DNS cache with its statistics, IPv4 first
 - [ ] Windows installer for this version
-- [ ] Service worker and push notifications in the browser
+- [x] Service worker and push notifications in the browser

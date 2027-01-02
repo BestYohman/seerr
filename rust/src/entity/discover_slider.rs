@@ -29,12 +29,20 @@ impl DiscoverSlider {
         to_json(self, &["createdAt", "updatedAt"], &[])
     }
 
-    /// Seerr's built-in rows (types 1 to 12), added when missing
+    /// Seerr's built-in rows (types 1 to 12), added when no row has their type
     pub async fn bootstrap(db: &Db) -> anyhow::Result<()> {
         for (order, kind) in (1..=12).enumerate() {
             let existing: Vec<DiscoverSlider> =
-                super::find_where(db, r#""type" = $1 AND "isBuiltIn" = 1"#, &[json!(kind)]).await?;
+                super::find_where(db, r#""type" = $1"#, &[json!(kind)]).await?;
             if existing.is_empty() {
+                tracing::info!(
+                    label = "Discover Slider",
+                    slider.r#type = kind,
+                    slider.enabled = true,
+                    slider.isBuiltIn = true,
+                    slider.order = order as i64,
+                    "Creating built-in discovery slider"
+                );
                 let mut slider = DiscoverSlider {
                     kind,
                     order: order as i64,

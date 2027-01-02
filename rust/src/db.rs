@@ -5,11 +5,154 @@ use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{Row, SqlitePool};
 
 const SCHEMA: &str = include_str!("db/schema.sql");
+
+/// Seerr's migrations as TypeORM runs them, for databases from older versions
+const MIGRATIONS: &str = include_str!("db/sqlite_migrations.sql");
+
+/// Jellyseerr's migrations, which an Overseerr database is marked as having
+/// before the Overseerr merge (overseerrMerge.ts)
+pub const JELLYSEERR_MIGRATIONS: [(i64, &str); 12] = [
+    (1613379909641, "AddJellyfinUserParams1613379909641"),
+    (1613412948344, "ServerTypeEnum1613412948344"),
+    (1613670041760, "AddJellyfinDeviceId1613670041760"),
+    (1682608634546, "AddWatchlists1682608634546"),
+    (1699901142442, "AddBlacklist1699901142442"),
+    (1727907530757, "AddUserSettingsStreamingRegion1727907530757"),
+    (1734287582736, "AddTelegramMessageThreadId1734287582736"),
+    (1734805733535, "AddOverrideRules1734805733535"),
+    (1737320080282, "AddBlacklistTagsColumn1737320080282"),
+    (1743023610704, "UpdateWebPush1743023610704"),
+    (1743107645301, "AddUserAvatarCacheFields1743107645301"),
+    (1745492372230, "UpdateWebPush1745492372230"),
+];
+
+/// One migration: its name, TypeORM's timestamp (the name's last 13 digits)
+/// and its SQL
+pub struct Migration {
+    pub name: &'static str,
+    pub timestamp: i64,
+    sql: &'static str,
+}
+
+/// Seerr's migrations in order, and the Overseerr merge's own one
+pub fn migrations() -> (Vec<Migration>, Migration) {
+    let mut list = Vec::new();
+    let mut merge = None;
+    let mut rest = MIGRATIONS;
+    while let Some(start) = rest.find("-- @") {
+        let after = &rest[start + 4..];
+        let line_end = after.find('\n').unwrap_or(after.len());
+        let header = &after[..line_end];
+        let body_start = (line_end + 1).min(after.len());
+        let body_len = after[body_start..]
+            .find("\n-- @")
+            .map_or(after.len() - body_start, |i| i + 1);
+        let sql = &after[body_start..body_start + body_len];
+        let (kind, name) = header.split_once(' ').unwrap_or((header, ""));
+        let timestamp = name[name.len().saturating_sub(13)..].parse().unwrap_or(0);
+        let m = Migration {
+            name,
+            timestamp,
+            sql,
+        };
+        if kind == "merge" {
+            merge = Some(m);
+        } else {
+            list.push(m);
+        }
+        rest = &after[body_start + body_len..];
+    }
+    (list, merge.expect("the merge migration is in the file"))
+}
+
+/// Opens the database file without preparing it, for the Overseerr merge
+pub async fn connect(config: &Path) -> Result<Db> {
+    let folder = config.join("db");
+    tokio::fs::create_dir_all(&folder).await?;
+    let options = SqliteConnectOptions::from_str(&format!(
+        "sqlite://{}",
+        folder.join("db.sqlite3").display()
+    ))?
+    .create_if_missing(true)
+    .journal_mode(SqliteJournalMode::Wal)
+    .foreign_keys(true)
+    .busy_timeout(Duration::from_secs(10));
+    Ok(SqlitePoolOptions::new()
+        .max_connections(8)
+        .connect_with(options)
+        .await?)
+}
+
+/// Whether the database has Seerr's migrations table (a new one has nothing)
+pub async fn has_migrations_table(db: &Db) -> Result<bool> {
+    Ok(
+        sqlx::query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migrations'")
+            .fetch_optional(db)
+            .await?
+            .is_some(),
+    )
+}
+
+/// Runs the migrations of `list` the database hasn't had, as Seerr does at
+/// startup: foreign keys off, all of them in one transaction (TypeORM's
+/// default), each recorded in the migrations table. Returns how many ran.
+pub async fn run_pending(db: &Db, list: &[&Migration]) -> Result<usize> {
+    let mut conn = db.acquire().await?;
+    sqlx::raw_sql(r#"CREATE TABLE IF NOT EXISTS "migrations" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "timestamp" bigint NOT NULL, "name" varchar NOT NULL)"#)
+        .execute(&mut *conn)
+        .await?;
+    let applied: Vec<String> = sqlx::query_scalar("SELECT name FROM migrations")
+        .fetch_all(&mut *conn)
+        .await?;
+    let mut pending: Vec<&&Migration> = list
+        .iter()
+        .filter(|m| !applied.iter().any(|a| a == m.name))
+        .collect();
+    if pending.is_empty() {
+        return Ok(0);
+    }
+    pending.sort_by_key(|m| m.timestamp);
+    sqlx::raw_sql("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await?;
+    sqlx::raw_sql("BEGIN TRANSACTION")
+        .execute(&mut *conn)
+        .await?;
+    let mut result = Ok(());
+    for m in &pending {
+        let in_31_days = (time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000
+            + 31 * 24 * 60 * 60 * 1000)
+            .to_string();
+        let sql = m.sql.replace("{NOW_PLUS_31_DAYS_MS}", &in_31_days);
+        let ran = async {
+            sqlx::raw_sql(&sql).execute(&mut *conn).await?;
+            sqlx::query(r#"INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2)"#)
+                .bind(m.timestamp)
+                .bind(m.name)
+                .execute(&mut *conn)
+                .await?;
+            Ok::<_, sqlx::Error>(())
+        }
+        .await;
+        if let Err(e) = ran {
+            result = Err(anyhow::anyhow!("Migration {} failed: {e}", m.name));
+            break;
+        }
+    }
+    let end = if result.is_ok() { "COMMIT" } else { "ROLLBACK" };
+    let finished = sqlx::raw_sql(end).execute(&mut *conn).await;
+    sqlx::raw_sql("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await?;
+    result?;
+    finished?;
+    Ok(pending.len())
+}
 
 /// The newest of Seerr's database migrations this version knows
 pub const LAST_MIGRATION: &str = "AddBooks1797537600000";
@@ -51,15 +194,20 @@ pub async fn memory() -> Db {
 }
 
 async fn prepare(db: &Db) -> Result<()> {
-    let has_tables =
-        sqlx::query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migrations'")
-            .fetch_optional(db)
-            .await?
-            .is_some();
-    if !has_tables {
+    if !has_migrations_table(db).await? {
         sqlx::raw_sql(SCHEMA).execute(db).await?;
         tracing::info!("Created a new database");
         return Ok(());
+    }
+
+    let (list, _) = migrations();
+    let all: Vec<&Migration> = list.iter().collect();
+    let ran = run_pending(db, &all).await?;
+    if ran > 0 {
+        tracing::info!(
+            "Updated the database from an older version ({ran} {})",
+            if ran == 1 { "change" } else { "changes" }
+        );
     }
 
     let applied: Vec<String> = sqlx::query("SELECT name FROM migrations ORDER BY id")
@@ -68,24 +216,15 @@ async fn prepare(db: &Db) -> Result<()> {
         .iter()
         .map(|r| r.get("name"))
         .collect();
-    let known: Vec<&str> = SCHEMA
-        .lines()
-        .filter(|l| l.starts_with('(') && l.as_bytes().get(1).is_some_and(u8::is_ascii_digit))
-        .filter_map(|l| l.split(", '").nth(1))
-        .map(|rest| rest.trim_end_matches([')', ',', ';', '\'']))
-        .collect();
-
-    if !applied.iter().any(|m| m == LAST_MIGRATION) {
-        let missing: Vec<&&str> = known
-            .iter()
-            .filter(|k| !applied.iter().any(|a| a == *k))
-            .collect();
-        bail!(
-            "This database is from an older version of Seerr and needs {} changes this version cannot make yet. Start the original Seerr once to update it.",
-            missing.len()
-        );
-    }
-    if let Some(newer) = applied.iter().find(|a| !known.contains(&a.as_str())) {
+    // Only those after the last one this version knows: Overseerr's own and the
+    // merge's are older and expected
+    let last = list.iter().map(|m| m.timestamp).max().unwrap_or(0);
+    if let Some(newer) = applied.iter().find(|a| {
+        !list.iter().any(|m| m.name == a.as_str())
+            && a[a.len().saturating_sub(13)..]
+                .parse::<i64>()
+                .is_ok_and(|t| t > last)
+    }) {
         tracing::warn!(
             migration = newer.as_str(),
             "The database has changes from a newer version of Seerr. Some of them may not be used."
@@ -141,6 +280,39 @@ mod tests {
             .unwrap();
         assert_eq!(count, 58);
         prepare(&db).await.unwrap();
+    }
+
+    async fn tables(db: &Db) -> Vec<(String, String)> {
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .fetch_all(db)
+        .await
+        .unwrap();
+        rows.into_iter()
+            .map(|(n, sql)| {
+                let sql = sql.unwrap_or_default();
+                (n, sql.split_whitespace().collect::<Vec<_>>().join(" "))
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn migrations_make_the_tables_of_a_new_database() {
+        let options = SqliteConnectOptions::from_str("sqlite::memory:").unwrap();
+        let old = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .unwrap();
+        let (list, merge) = migrations();
+        assert_eq!(list.len(), 58);
+        assert_eq!(merge.name, "SeerrMigration1759769291608");
+        assert_eq!(list.last().map(|m| m.name), Some(LAST_MIGRATION));
+        let all: Vec<&Migration> = list.iter().collect();
+        assert_eq!(run_pending(&old, &all).await.unwrap(), 58);
+        assert_eq!(run_pending(&old, &all).await.unwrap(), 0);
+        assert_eq!(tables(&old).await, tables(&memory().await).await);
     }
 
     #[test]

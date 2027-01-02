@@ -90,7 +90,7 @@ async fn migrate(
 }
 
 /// JSON.stringify(value, undefined, ' ')
-fn pretty(value: &Value) -> String {
+pub fn pretty(value: &Value) -> String {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
     let mut ser = serde_json::Serializer::with_formatter(&mut out, formatter);

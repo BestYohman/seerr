@@ -38,6 +38,7 @@ mod metadata;
 mod models;
 mod network;
 mod notify;
+mod overseerr_merge;
 mod pages;
 mod permissions;
 mod requests;
@@ -96,6 +97,8 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
     let _logs = logging::init(&config);
     tracing::info!("Starting Seerr version {}", state::version());
 
+    // Run Overseerr to Seerr migration
+    overseerr_merge::check(&config).await?;
     let db = db::open(&config).await?;
     let http = state::http_client();
     let settings = settings::Settings::load(&config, &db, &http).await?;
@@ -126,6 +129,9 @@ pub async fn serve(stop: impl std::future::Future<Output = ()> + Send + 'static)
             "Skipping starting the scheduled jobs as we have no Plex/Jellyfin/Emby servers setup yet"
         );
     }
+
+    // Bootstrap Discovery Sliders
+    entity::discover_slider::DiscoverSlider::bootstrap(&app.db).await?;
 
     // Asks GitHub for updates in the background, once an hour
     {

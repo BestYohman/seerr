@@ -128,6 +128,24 @@ impl Fields {
                         .unwrap_or_else(|| value.to_string()),
                 )
             }
+            // slider.type = 1 is written as {"slider":{"type":1}}
+            name if name.contains('.') => {
+                let mut parts = name.split('.').peekable();
+                let mut at = &mut self.data;
+                while let Some(part) = parts.next() {
+                    if parts.peek().is_none() {
+                        at.insert(part.to_string(), value);
+                        break;
+                    }
+                    let next = at
+                        .entry(part.to_string())
+                        .or_insert_with(|| Value::Object(Map::new()));
+                    if !next.is_object() {
+                        *next = Value::Object(Map::new());
+                    }
+                    at = next.as_object_mut().expect("an object");
+                }
+            }
             name => {
                 self.data.insert(name.to_string(), value);
             }
