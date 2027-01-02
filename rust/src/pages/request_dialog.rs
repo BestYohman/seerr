@@ -1425,7 +1425,53 @@ async fn tv_dialog(r: Req<'_>) -> Response {
         limit > 0 && tv_quota["remaining"].as_i64().unwrap_or(0) < unrequested.len() as i64;
     let th = "bg-gray-700/80 py-3 text-left text-xs font-medium uppercase leading-4 tracking-wider text-gray-200 md:px-6";
     let specials = ctx.app.settings.bool("/main/enableSpecialEpisodes");
+    // The OK button as Seerr's changes with the count of chosen seasons: its
+    // words for each count, its look with none and with some, and whether none
+    // turns it off. Only with partial requests, where seasons are chosen.
+    let rows = data["seasons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s["episodeCount"] != 0 && (specials || s["seasonNumber"] != 0))
+        .count();
+    let by_count: Option<(Vec<String>, Look, Look, bool)> = if !partial {
+        None
+    } else if edit.is_some() {
+        let some = tt!(
+            lang,
+            &format!("{scope}.{}", if manage { "approve" } else { "edit" })
+        );
+        let mut texts = vec![tt!(lang, &format!("{scope}.cancel"))];
+        texts.extend(std::iter::repeat_n(some, rows));
+        let look_some = if manage { Look::Success } else { Look::Primary };
+        Some((texts, Look::Danger, look_some, false))
+    } else if unrequested.is_empty() {
+        None
+    } else {
+        let mut texts = vec![tt!(lang, &format!("{scope}.selectseason"))];
+        for count in 1..=rows {
+            texts.push(tt!(
+                lang,
+                &format!(
+                    "{scope}.{}",
+                    if r.is4k {
+                        "requestseasons4k"
+                    } else {
+                        "requestseasons"
+                    }
+                ),
+                seasonCount = count as i64
+            ));
+        }
+        Some((texts, Look::Primary, Look::Primary, true))
+    };
     let body = html! {
+        @if let Some((texts, empty, some, off)) = &by_count {
+            div hidden data-ok-by-count=(serde_json::Value::from(texts.clone()).to_string())
+                data-ok-look-empty=(widgets::button_class(*empty, widgets::Size::Md, "ml-3"))
+                data-ok-look-some=(widgets::button_class(*some, widgets::Size::Md, "ml-3"))
+                data-ok-off-empty=[off.then_some("1")] {}
+        }
         @if tvdb_id.is_some() { input type="hidden" name="tvdbId" value=(tvdb_id.unwrap_or(0)); }
         @if let Some(e) = &edit {
             @if owner { (t!(lang, &format!("{scope}.pendingapproval"))) }

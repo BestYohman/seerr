@@ -327,6 +327,18 @@
           return c.checked;
         }).length;
         all.checked = open.length > 0 && on === open.length;
+        // The OK button's words, look and state follow the count chosen
+        var byCount = form.querySelector('[data-ok-by-count]');
+        var ok = form.querySelector('button[name=op][value=ok]');
+        if (byCount && ok) {
+          var texts = JSON.parse(byCount.getAttribute('data-ok-by-count'));
+          var label = ok.querySelector('span') || ok;
+          label.textContent = texts[Math.min(on, texts.length - 1)];
+          ok.className = byCount.getAttribute(
+            on === 0 ? 'data-ok-look-empty' : 'data-ok-look-some'
+          );
+          if (byCount.hasAttribute('data-ok-off-empty')) ok.disabled = on === 0;
+        }
         if (left !== null) {
           open.forEach(function (c) {
             c.disabled = !c.checked && on >= left;
