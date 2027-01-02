@@ -42,7 +42,8 @@ pub fn document(ctx: &Ctx, title: &str, body_class: &str, content: Markup) -> Ma
                 meta name="application-name" content=(app_title);
                 script src={ "/assets/seerr.js?v=" (ASSET_VERSION) } defer {}
             }
-            body class=(body_class) data-user=[ctx.viewer.user.as_ref().map(|u| u.id)] { (content) }
+            body class=(body_class) data-user=[ctx.viewer.user.as_ref().map(|u| u.id)]
+                data-plex=[(ctx.app.settings.i64("/main/mediaServerType") == 1).then_some("1")] { (content) }
         }
     }
 }

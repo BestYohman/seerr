@@ -1648,6 +1648,29 @@
     });
   }
 
+  // useDeepLinks: an iPad that says it is a Mac is only known here, by its
+  // touch screen, so its Plex links become links to Plex's own app as the
+  // server makes them for iPhones
+  function wireDeepLinks(root) {
+    if (
+      !document.body.hasAttribute('data-plex') ||
+      !/Mac/.test(navigator.userAgent) ||
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      !(navigator.maxTouchPoints > 1)
+    )
+      return;
+    root.querySelectorAll('a[href*="#!/server/"]').forEach(function (a) {
+      var m = a
+        .getAttribute('href')
+        .match(/#!\/server\/([^/]+)\/details\?key=([^&]+)/);
+      if (!m) return;
+      a.setAttribute(
+        'href',
+        'plex://preplay/?metadataKey=' + m[2] + '&server=' + m[1]
+      );
+    });
+  }
+
   function wire(root) {
     formatTimes(root);
     wireTips(root);
@@ -1671,6 +1694,7 @@
     wireAsyncForms(root);
     wireLoadMore(root);
     wirePush(root);
+    wireDeepLinks(root);
   }
 
   ready(function () {
