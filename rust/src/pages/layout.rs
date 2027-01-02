@@ -476,19 +476,3 @@ pub fn header(title: &Markup, subtitle: Option<Markup>) -> Markup {
         }
     }
 }
-
-/// A page this version does not have yet
-pub fn not_yet(ctx: &Ctx) -> Markup {
-    let lang = ctx.lang();
-    let title = tt!(lang, "rust.notYet.title");
-    page(
-        ctx,
-        &title,
-        html! {
-            div class="mt-8 max-w-2xl text-gray-300" {
-                h1 class="heading" { (title) }
-                p class="description" { (t!(lang, "rust.notYet.description")) }
-            }
-        },
-    )
-}

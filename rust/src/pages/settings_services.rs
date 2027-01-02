@@ -18,6 +18,28 @@ use crate::{t, tt};
 
 const BACK: &str = "/settings/services";
 
+/// Where the dialogs go back to: the services page, or the setup wizard
+/// while Seerr is being set up
+fn back(ctx: &Ctx) -> String {
+    if ctx.initialized() {
+        BACK.to_string()
+    } else {
+        "/setup?step=4".to_string()
+    }
+}
+
+/// Administrators only; during setup the one who set it up is signed in
+/// already, and the usual sign-in check would send them to /setup
+fn admin(ctx: &Ctx) -> Result<(), Response> {
+    if ctx.initialized() {
+        return sp::admin(ctx);
+    }
+    match &ctx.viewer.user {
+        Some(u) if u.has_permission(crate::permissions::Permission::Admin) => Ok(()),
+        _ => Err(see_other("/setup", &[])),
+    }
+}
+
 fn ok(code: u16) -> bool {
     (200..300).contains(&code)
 }
@@ -174,9 +196,19 @@ fn add_tile(label: Markup, href: &str, disabled: bool, class: &str) -> Markup {
 }
 
 pub async fn services(ctx: Ctx) -> Response {
-    if let Err(r) = sp::admin(&ctx) {
+    if let Err(r) = admin(&ctx) {
         return r;
     }
+    let content = services_content(&ctx).await;
+    sp::page(
+        &ctx,
+        &tt!(ctx.lang(), "components.Settings.services"),
+        content,
+    )
+}
+
+/// SettingsServices, for the settings and for the last step of the setup
+pub async fn services_content(ctx: &Ctx) -> Markup {
     let lang = ctx.lang();
     let scope = "components.Settings";
     let m = |k: &str| t!(lang, &format!("{scope}.{k}"));
@@ -195,7 +227,7 @@ pub async fn services(ctx: Ctx) -> Response {
         .await
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default();
-    let tiles = rule_tiles(&ctx, &rules, &radarr, &sonarr).await;
+    let tiles = rule_tiles(ctx, &rules, &radarr, &sonarr).await;
     let add_class =
         "col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44";
     let content = html! {
@@ -204,9 +236,9 @@ pub async fn services(ctx: Ctx) -> Response {
             p class="description" { (t!(lang, &format!("{scope}.serviceSettingsDescription"), serverType = "Radarr")) }
         }
         div class="section" {
-            (server_alerts(&ctx, &radarr, "Radarr", "mediaTypeMovie"))
+            (server_alerts(ctx, &radarr, "Radarr", "mediaTypeMovie"))
             ul class="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3" {
-                @for s in &radarr { (server_card(&ctx, "radarr", s)) }
+                @for s in &radarr { (server_card(ctx, "radarr", s)) }
                 (add_tile(m("addradarr"), &format!("{BACK}/radarr"), false, add_class))
             }
         }
@@ -215,9 +247,9 @@ pub async fn services(ctx: Ctx) -> Response {
             p class="description" { (t!(lang, &format!("{scope}.serviceSettingsDescription"), serverType = "Sonarr")) }
         }
         div class="section" {
-            (server_alerts(&ctx, &sonarr, "Sonarr", "mediaTypeSeries"))
+            (server_alerts(ctx, &sonarr, "Sonarr", "mediaTypeSeries"))
             ul class="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3" {
-                @for s in &sonarr { (server_card(&ctx, "sonarr", s)) }
+                @for s in &sonarr { (server_card(ctx, "sonarr", s)) }
                 (add_tile(m("addsonarr"), &format!("{BACK}/sonarr"), false, add_class))
             }
         }
@@ -232,12 +264,12 @@ pub async fn services(ctx: Ctx) -> Response {
             }
         }
     };
-    sp::page(&ctx, &tt!(lang, &format!("{scope}.services")), content)
+    content
 }
 
 /// POSTs on the services page: removing an override rule
 pub async fn services_post(ctx: Ctx, body: String) -> Response {
-    if let Err(r) = sp::admin(&ctx) {
+    if let Err(r) = admin(&ctx) {
         return r;
     }
     let sent = Sent::parse(&body);
@@ -249,7 +281,7 @@ pub async fn services_post(ctx: Ctx, body: String) -> Response {
         )
         .await;
     }
-    see_other(BACK, &[])
+    see_other(&back(&ctx), &[])
 }
 
 async fn rule_tiles(ctx: &Ctx, rules: &[Value], radarr: &[Value], sonarr: &[Value]) -> Markup {
@@ -505,7 +537,7 @@ pub async fn arr_edit_post(
 }
 
 async fn arr_page(mut ctx: Ctx, kind: String, id: Option<i64>, body: Option<String>) -> Response {
-    if let Err(r) = sp::admin(&ctx) {
+    if let Err(r) = admin(&ctx) {
         return r;
     }
     let lang_owned = ctx.lang().to_string();
@@ -742,7 +774,7 @@ async fn arr_page(mut ctx: Ctx, kind: String, id: Option<i64>, body: Option<Stri
                     }
                 };
                 if ok(code) {
-                    return see_other(BACK, &[]);
+                    return see_other(&back(&ctx), &[]);
                 }
                 ctx.flash = Some(super::Flash {
                     appearance: "error".into(),
@@ -946,7 +978,7 @@ async fn arr_page(mut ctx: Ctx, kind: String, id: Option<i64>, body: Option<Stri
             text: tt!(lang, "i18n.cancel"),
             look: Look::Default,
             op: None,
-            href: Some(BACK.into()),
+            href: Some(back(&ctx)),
             disabled: false,
         }),
         multipart: false,
@@ -972,7 +1004,7 @@ pub async fn arr_delete_post(
 }
 
 async fn arr_delete_page(ctx: Ctx, kind: String, id: i64, body: Option<String>) -> Response {
-    if let Err(r) = sp::admin(&ctx) {
+    if let Err(r) = admin(&ctx) {
         return r;
     }
     let lang = ctx.lang();
@@ -982,7 +1014,7 @@ async fn arr_delete_page(ctx: Ctx, kind: String, id: i64, body: Option<String>) 
     if body.is_some() {
         ctx.api("DELETE", &format!("/settings/{kind}/{id}"), None)
             .await;
-        return see_other(BACK, &[]);
+        return see_other(&back(&ctx), &[]);
     }
     let server_type = if kind == "radarr" { "Radarr" } else { "Sonarr" };
     let title = tt!(
@@ -1009,7 +1041,7 @@ async fn arr_delete_page(ctx: Ctx, kind: String, id: i64, body: Option<String>) 
             text: tt!(lang, "i18n.cancel"),
             look: Look::Default,
             op: None,
-            href: Some(BACK.into()),
+            href: Some(back(&ctx)),
             disabled: false,
         }),
         multipart: false,
@@ -1036,7 +1068,7 @@ pub async fn rule_edit_post(ctx: Ctx, Path(id): Path<i64>, body: String) -> Resp
 }
 
 async fn rule_page(mut ctx: Ctx, id: Option<i64>, body: Option<String>) -> Response {
-    if let Err(r) = sp::admin(&ctx) {
+    if let Err(r) = admin(&ctx) {
         return r;
     }
     let lang_owned = ctx.lang().to_string();
@@ -1159,7 +1191,7 @@ async fn rule_page(mut ctx: Ctx, id: Option<i64>, body: Option<String>) -> Respo
                 ),
             };
             if ok(code) {
-                return see_other(BACK, &[flash_cookies(&[("success", &message)])]);
+                return see_other(&back(&ctx), &[flash_cookies(&[("success", &message)])]);
             }
         }
     }
@@ -1283,7 +1315,7 @@ async fn rule_page(mut ctx: Ctx, id: Option<i64>, body: Option<String>) -> Respo
             text: tt!(lang, "i18n.cancel"),
             look: Look::Default,
             op: None,
-            href: Some(BACK.into()),
+            href: Some(back(&ctx)),
             disabled: false,
         }),
         multipart: false,

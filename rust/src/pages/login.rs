@@ -45,7 +45,7 @@ fn server_name(server: MediaServerType) -> &'static str {
     server.name()
 }
 
-fn language_picker(ctx: &Ctx) -> Markup {
+pub(crate) fn language_picker(ctx: &Ctx) -> Markup {
     let lang = ctx.lang();
     html! {
         form method="post" action="/locale" class="flex items-center gap-2 rounded-md bg-gray-800/80 p-2" { (ctx.csrf_field())
@@ -312,7 +312,7 @@ pub async fn page(ctx: Ctx) -> Response {
     )
 }
 
-async fn signed_in(ctx: &Ctx, user: &User, next: &str) -> Response {
+pub(crate) async fn signed_in(ctx: &Ctx, user: &User, next: &str) -> Response {
     let strict = crate::state::csrf_protection(&ctx.app);
     match session::create(&ctx.app.db, user.id, ctx.viewer.secure, strict).await {
         Ok(id) => {

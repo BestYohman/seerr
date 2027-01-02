@@ -1,6 +1,4 @@
 {
-  "rust.notYet.title": "Not Here Yet",
-  "rust.notYet.description": "This page is still being moved to the new version. Until then, use the current version of Seerr for it.",
   "rust.plex.waiting": "Waiting for Plex",
   "rust.plex.waitingDescription": "Finish signing in on plex.tv, then try again.",
   "rust.tryAgain": "Try Again",

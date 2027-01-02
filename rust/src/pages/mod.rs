@@ -37,6 +37,7 @@ mod settings_notify;
 mod settings_pages;
 mod settings_services;
 mod settings_system;
+mod setup;
 mod titles;
 mod users;
 pub mod widgets;
@@ -293,7 +294,8 @@ pub fn router() -> Router<AppRef> {
         )
         .route("/logout", post(login::logout))
         .route("/locale", post(login::set_locale))
-        .route("/setup", get(setup))
+        .route("/setup", get(setup::page).post(setup::post))
+        .route("/setup/media", post(setup::media))
 }
 
 /// Where the lists of sections send their choice when there is no script
@@ -642,11 +644,4 @@ pub fn see_other(to: &str, cookies: &[String]) -> Response {
         }
     }
     response
-}
-
-async fn setup(ctx: Ctx) -> Response {
-    if ctx.initialized() {
-        return Redirect::temporary("/").into_response();
-    }
-    html(layout::not_yet(&ctx))
 }
