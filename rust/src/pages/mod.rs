@@ -101,6 +101,14 @@ pub fn router() -> Router<AppRef> {
             get(settings_services::rule_edit).post(settings_services::rule_edit_post),
         )
         .route(
+            "/settings/services/listenarr",
+            get(settings_services::listenarr).post(settings_services::listenarr_post),
+        )
+        .route(
+            "/settings/services/listenarr/delete",
+            get(settings_services::listenarr_delete).post(settings_services::listenarr_delete_post),
+        )
+        .route(
             "/settings/services/{kind}",
             get(settings_services::arr_new).post(settings_services::arr_new_post),
         )
@@ -305,6 +313,7 @@ pub fn router() -> Router<AppRef> {
         .route("/locale", post(login::set_locale))
         .route("/setup", get(setup::page).post(setup::post))
         .route("/setup/media", post(setup::media))
+        .route("/setup/audiobookshelf", post(setup::audiobookshelf))
 }
 
 /// Where the lists of sections send their choice when there is no script

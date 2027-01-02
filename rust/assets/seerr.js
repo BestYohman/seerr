@@ -1704,6 +1704,19 @@
       wireToast(t, t.getAttribute('data-toast'));
     });
 
+    // A form that came back with problems: the first field with one gets the
+    // focus, so it is read out with its message. Otherwise the field the page
+    // asks for next, such as a list that a test has just filled.
+    var problem = Array.prototype.filter.call(
+      document.querySelectorAll('form [aria-invalid="true"]'),
+      function (el) {
+        return !el.disabled && el.getClientRects().length > 0;
+      }
+    )[0];
+    var next =
+      problem || document.querySelector('[data-focus]:not([disabled])');
+    if (next) next.focus();
+
     // Buttons that show and hide a part of the page, such as menus
     document.querySelectorAll('[data-toggle]').forEach(function (button) {
       var target = document.getElementById(button.getAttribute('data-toggle'));

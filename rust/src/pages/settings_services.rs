@@ -1,6 +1,6 @@
 //! Services: Radarr and Sonarr servers with their dialogs (RadarrModal,
-//! SonarrModal), and the override rules (OverrideRuleTiles,
-//! OverrideRuleModal).
+//! SonarrModal), Listenarr for audiobooks, and the override rules
+//! (OverrideRuleTiles, OverrideRuleModal).
 
 use axum::extract::Path;
 use axum::response::Response;
@@ -253,6 +253,7 @@ pub async fn services_content(ctx: &Ctx) -> Markup {
                 (add_tile(m("addsonarr"), &format!("{BACK}/sonarr"), false, add_class))
             }
         }
+        (listenarr_section(ctx, add_class).await)
         div class="mb-6 mt-10" {
             h2 class="heading" { (m("overrideRules")) }
             p class="description" { (m("overrideRulesDescription")) }
@@ -774,7 +775,12 @@ async fn arr_page(mut ctx: Ctx, kind: String, id: Option<i64>, body: Option<Stri
                     }
                 };
                 if ok(code) {
-                    return see_other(&back(&ctx), &[]);
+                    let message = tt!(
+                        lang,
+                        "components.Settings.toastServerSaved",
+                        name = t("name")
+                    );
+                    return see_other(&back(&ctx), &[flash_cookies(&[("success", &message)])]);
                 }
                 ctx.flash = Some(super::Flash {
                     appearance: "error".into(),
@@ -851,10 +857,12 @@ async fn arr_page(mut ctx: Ctx, kind: String, id: Option<i64>, body: Option<Stri
     } else {
         mt("testFirstTags")
     };
+    // After a test that worked, the list it filled is next
+    let focus_next = op == "test" && validated;
     let select = |id: &str, field: &str, options: Markup, error: Option<String>| {
         html! {
             div class="form-input-field" {
-                select id=(id) name=(field) disabled[!validated] aria-invalid=[error.as_ref().map(|_| "true")] aria-describedby=[error.as_ref().map(|_| format!("{id}-error"))] { (options) }
+                select id=(id) name=(field) disabled[!validated] data-focus=[(focus_next && id == "activeProfileId").then_some("")] aria-invalid=[error.as_ref().map(|_| "true")] aria-describedby=[error.as_ref().map(|_| format!("{id}-error"))] { (options) }
             }
             (forms::error(id, error.as_deref()))
             // A turned-off list sends nothing; keep what it held
@@ -1011,12 +1019,32 @@ async fn arr_delete_page(ctx: Ctx, kind: String, id: i64, body: Option<String>) 
     if kind != "radarr" && kind != "sonarr" {
         return widgets::error_page(&ctx, 404);
     }
-    if body.is_some() {
-        ctx.api("DELETE", &format!("/settings/{kind}/{id}"), None)
-            .await;
-        return see_other(&back(&ctx), &[]);
-    }
     let server_type = if kind == "radarr" { "Radarr" } else { "Sonarr" };
+    if body.is_some() {
+        let name = ctx
+            .get(&format!("/settings/{kind}"))
+            .await
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .find(|s| s["id"].as_i64() == Some(id))
+            .and_then(|s| s["name"].as_str().map(str::to_string))
+            .unwrap_or_else(|| server_type.to_string());
+        let (code, _) = ctx
+            .api("DELETE", &format!("/settings/{kind}/{id}"), None)
+            .await;
+        let cookies = if ok(code) {
+            let message = tt!(lang, "components.Settings.toastServerDeleted", name = name);
+            vec![flash_cookies(&[("success", &message)])]
+        } else {
+            let message = tt!(
+                lang,
+                "components.Settings.SettingsMain.toastSettingsFailure"
+            );
+            vec![flash_cookies(&[("error", &message)])]
+        };
+        return see_other(&back(&ctx), &cookies);
+    }
     let title = tt!(
         lang,
         "components.Settings.deleteServer",
@@ -1326,6 +1354,403 @@ async fn rule_page(mut ctx: Ctx, id: Option<i64>, body: Option<String>) -> Respo
         &page_title,
         widgets::dialog(&ctx, dialog),
     ))
+}
+
+// ---------------------------------------------------------------- Listenarr
+
+const LISTENARR: &str = "/settings/services/listenarr";
+
+/// Listenarr, which finds and downloads the audiobooks people request: one
+/// server, kept with the other audiobook settings
+async fn listenarr_section(ctx: &Ctx, add_class: &str) -> Markup {
+    let lang = ctx.lang();
+    let m = |k: &str| t!(lang, &format!("components.Settings.{k}"));
+    let books = ctx.get("/settings/books").await.unwrap_or(Value::Null);
+    let l = &books["listenarr"];
+    let configured = l["url"].as_str().is_some_and(|u| !u.is_empty());
+    html! {
+        div class="mb-6 mt-10" {
+            h2 class="heading" { (m("listenarrsettings")) }
+            p class="description" { (m("listenarrDescription")) }
+        }
+        div class="section" {
+            ul class="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3" {
+                @if configured {
+                    (listenarr_card(ctx, l))
+                } @else {
+                    (add_tile(m("addlistenarr"), LISTENARR, false, add_class))
+                }
+            }
+        }
+    }
+}
+
+fn listenarr_card(ctx: &Ctx, l: &Value) -> Markup {
+    let lang = ctx.lang();
+    let scope = "components.Settings";
+    let name = "Listenarr";
+    let internal = l["url"].as_str().unwrap_or("").to_string();
+    let service = l["externalUrl"]
+        .as_str()
+        .filter(|u| !u.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| internal.clone());
+    let folder = l["rootFolder"].as_str().unwrap_or("");
+    let foot = "focus:ring-blue relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-sm font-medium leading-5 text-gray-200 transition duration-150 ease-in-out hover:text-white focus:z-10 focus:border-gray-500 focus:outline-none";
+    html! {
+        li class="col-span-1 rounded-lg bg-gray-800 shadow ring-1 ring-gray-500" {
+            div class="flex w-full items-center justify-between space-x-6 p-6" {
+                div class="flex-1 truncate" {
+                    div class="mb-2 flex items-center space-x-2" {
+                        h3 class="truncate font-medium leading-5 text-white" {
+                            a href=(service) target="_blank" rel="noopener noreferrer" class="transition duration-300 hover:text-white hover:underline" { (name) }
+                        }
+                        @if l["enabled"] != true { (badges::badge(BadgeKind::Warning, None, "", t!(lang, &format!("{scope}.listenarrOff")))) }
+                        @if internal.starts_with("https://") { (badges::badge(BadgeKind::Success, None, "", t!(lang, &format!("{scope}.ssl")))) }
+                    }
+                    p class="mt-1 truncate text-sm leading-5 text-gray-300" {
+                        span class="mr-2 font-bold" { (t!(lang, &format!("{scope}.address"))) }
+                        a href=(internal) target="_blank" rel="noopener noreferrer" class="transition duration-300 hover:text-white hover:underline" { (internal) }
+                    }
+                    p class="mt-1 truncate text-sm leading-5 text-gray-300" {
+                        span class="mr-2 font-bold" { (t!(lang, "components.Settings.SettingsBooks.folder")) }
+                        @if folder.is_empty() { (t!(lang, "components.Settings.SettingsBooks.listenarrdefault")) } @else { (folder) }
+                    }
+                }
+                span class="opacity-50" aria-hidden="true" {
+                    (icons::line(outline::BOOK_OPEN, "h-10 w-10 flex-shrink-0 text-gray-300"))
+                }
+            }
+            div class="border-t border-gray-500" {
+                div class="-mt-px flex" {
+                    div class="flex w-0 flex-1 border-r border-gray-500" {
+                        a href=(LISTENARR) class={ (foot) " -mr-px rounded-bl-lg" } {
+                            (icons::line(outline::PENCIL, "mr-2 h-5 w-5")) span { (t!(lang, "i18n.edit")) span class="sr-only" { " " (name) } }
+                        }
+                    }
+                    div class="-ml-px flex w-0 flex-1" {
+                        a href={ (LISTENARR) "/delete" } class={ (foot) " rounded-br-lg" } {
+                            (icons::line(outline::TRASH, "mr-2 h-5 w-5")) span { (t!(lang, "i18n.delete")) span class="sr-only" { " " (name) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub async fn listenarr(ctx: Ctx) -> Response {
+    listenarr_page(ctx, None).await
+}
+
+pub async fn listenarr_post(ctx: Ctx, body: String) -> Response {
+    listenarr_page(ctx, Some(body)).await
+}
+
+/// The dialog that adds or changes Listenarr, as the Radarr and Sonarr ones
+async fn listenarr_page(mut ctx: Ctx, body: Option<String>) -> Response {
+    if let Err(r) = admin(&ctx) {
+        return r;
+    }
+    let lang_owned = ctx.lang().to_string();
+    let lang = lang_owned.as_str();
+    let scope = "components.Settings.SettingsBooks";
+    let m = |k: &str| t!(lang, &format!("{scope}.{k}"));
+    let mt = |k: &str| tt!(lang, &format!("{scope}.{k}"));
+    let mr = |k: &str| tt!(lang, &format!("components.Settings.RadarrModal.{k}"));
+    let Some(books) = ctx.get("/settings/books").await else {
+        return widgets::error_page(&ctx, 500);
+    };
+    let saved = books["listenarr"].clone();
+    let is_new = saved["url"].as_str().is_none_or(str::is_empty);
+    let sent = body.as_deref().map(Sent::parse);
+    let op = sent
+        .as_ref()
+        .and_then(|s| s.get("op").map(str::to_string))
+        .unwrap_or_default();
+    let text = |field: &str, key: &str| -> String {
+        match &sent {
+            Some(s) => s.text(field),
+            None => match &saved[key] {
+                Value::String(s) => s.clone(),
+                Value::Number(n) => n.to_string(),
+                _ => String::new(),
+            },
+        }
+    };
+    let url = text("url", "url");
+    let api_key = text("apiKey", "apiKey");
+    // What Listenarr offers, when it answers
+    let can_test = !url.trim().is_empty() && !api_key.trim().is_empty();
+    let (validated, answer) = if can_test && (!is_new || sent.is_some()) {
+        let (code, answer) = ctx
+            .api(
+                "POST",
+                "/settings/books/listenarr/test",
+                Some(&json!({ "url": url, "apiKey": api_key })),
+            )
+            .await;
+        (ok(code), answer)
+    } else {
+        (false, Value::Null)
+    };
+    let failure = || {
+        answer["message"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| tt!(lang, "i18n.error"))
+    };
+    let mut errors: Vec<(&str, String)> = Vec::new();
+    if let Some(s) = &sent {
+        if op == "test" {
+            ctx.flash = Some(super::Flash {
+                appearance: if validated { "success" } else { "error" }.into(),
+                message: if validated {
+                    mt("listenarrworks")
+                } else if can_test {
+                    failure()
+                } else {
+                    tt!(lang, "components.Settings.listenarrNeedsAddress")
+                },
+                more: Vec::new(),
+            });
+        } else if op == "ok" {
+            if url.trim().is_empty() {
+                errors.push((
+                    "url",
+                    tt!(lang, "components.Settings.validationAddressRequired"),
+                ));
+            } else if !sp::valid_url(url.trim()) {
+                errors.push(("url", mr("validationApplicationUrl")));
+            }
+            if api_key.trim().is_empty() {
+                errors.push(("apiKey", mr("validationApiKeyRequired")));
+            }
+            let ext = s.text("externalUrl");
+            if !sp::valid_url(ext.trim()) {
+                errors.push(("externalUrl", mr("validationApplicationUrl")));
+            }
+            if errors.is_empty() && !validated {
+                ctx.flash = Some(super::Flash {
+                    appearance: "error".into(),
+                    message: failure(),
+                    more: Vec::new(),
+                });
+            } else if errors.is_empty() {
+                let mut values = books.clone();
+                let l = &mut values["listenarr"];
+                l["enabled"] = json!(s.checked("enabled"));
+                l["url"] = json!(url.trim());
+                l["apiKey"] = json!(api_key.trim());
+                l["externalUrl"] = json!(ext.trim());
+                l["qualityProfileId"] = s
+                    .text("qualityProfileId")
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .map(|n| json!(n))
+                    .unwrap_or(Value::Null);
+                l["rootFolder"] = json!(s.text("rootFolder"));
+                l["searchNow"] = json!(s.checked("searchNow"));
+                let (code, answer) = ctx.api("POST", "/settings/books", Some(&values)).await;
+                if ok(code) {
+                    let message = tt!(
+                        lang,
+                        "components.Settings.toastServerSaved",
+                        name = "Listenarr"
+                    );
+                    return see_other(&back(&ctx), &[flash_cookies(&[("success", &message)])]);
+                }
+                ctx.flash = Some(super::Flash {
+                    appearance: "error".into(),
+                    message: answer["message"]
+                        .as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| mt("notsaved")),
+                    more: Vec::new(),
+                });
+            }
+        }
+    }
+    let on = |field: &str, key: &str, default: bool| match &sent {
+        Some(s) => s.checked(field),
+        None if is_new => default,
+        None => saved[key].as_bool().unwrap_or(default),
+    };
+    let err = |f: &str| errors.iter().find(|(k, _)| *k == f).map(|(_, m)| m.clone());
+    let profile = text("qualityProfileId", "qualityProfileId");
+    let folder = text("rootFolder", "rootFolder");
+    let profiles = answer["qualityProfiles"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let folders = answer["rootFolders"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let focus_next = op == "test" && validated;
+    // A list Listenarr has not filled yet is turned off, and keeps its value
+    let list = |id: &str, options: Markup, focus: bool| {
+        html! {
+            div class="form-input-field" {
+                select id=(id) name=(id) disabled[!validated] data-focus=[(focus && focus_next).then_some("")] { (options) }
+            }
+            @if !validated { input type="hidden" name=(id) value=(text(id, id)); }
+        }
+    };
+    let hint = (!validated).then(|| m("tofindprofiles"));
+    let body_markup = html! {
+        div class="mb-6" {
+            (row(&ctx, Row::check("enabled", m("enablelistenarr")), sp::checkbox("enabled", on("enabled", "enabled", true), None)))
+            (row(&ctx, Row::text("url", m("address")).required().tip(m("listenarraddresstip")), forms::input(forms::Input { inputmode: Some("url"), error: err("url").as_deref(), ..forms::Input::new("url", &url) })))
+            (row(&ctx, Row::text("apiKey", m("apikey")).required().tip(m("listenarrkeytip")), forms::sensitive(&ctx, "apiKey", "apiKey", &api_key, "off", err("apiKey").as_deref(), false)))
+            (row(&ctx, Row::text("externalUrl", m("externaladdress")).tip(m("externaladdresstip")), forms::input(forms::Input { inputmode: Some("url"), error: err("externalUrl").as_deref(), ..forms::Input::new("externalUrl", &text("externalUrl", "externalUrl")) })))
+            @if let Some(h) = &hint {
+                p class="mb-4 text-sm text-gray-400" { (h) }
+            }
+            (row(&ctx, Row::text("qualityProfileId", m("qualityprofile")), list("qualityProfileId", html! {
+                option value="" { (m("listenarrdefault")) }
+                @for p in &profiles {
+                    @let id = match &p["id"] { Value::String(s) => s.clone(), other => other.to_string() };
+                    option value=(id) selected[id == profile] { (p["name"].as_str().unwrap_or("")) }
+                }
+            }, true)))
+            (row(&ctx, Row::text("rootFolder", m("folder")), list("rootFolder", html! {
+                option value="" { (m("listenarrdefault")) }
+                @for f in &folders {
+                    @let path = f["path"].as_str().unwrap_or("");
+                    @let name = f["name"].as_str().unwrap_or(path);
+                    option value=(path) selected[path == folder] { @if name == path { (path) } @else { (name) " (" (path) ")" } }
+                }
+            }, false)))
+            (row(&ctx, Row::check("searchNow", m("searchnow")).tip(m("searchnowtip")), sp::checkbox("searchNow", on("searchNow", "searchNow", true), None)))
+        }
+    };
+    let title = tt!(
+        lang,
+        if is_new {
+            "components.Settings.addlistenarr"
+        } else {
+            "components.Settings.editlistenarr"
+        }
+    );
+    let dialog = Dialog {
+        title: Some(title.clone()),
+        subtitle: None,
+        backdrop: None,
+        action: ctx.path.clone(),
+        body: body_markup,
+        ok: Some(DialogButton {
+            text: if is_new {
+                mr("add")
+            } else {
+                tt!(lang, "i18n.save")
+            },
+            look: Look::Primary,
+            op: Some("ok"),
+            href: None,
+            disabled: false,
+        }),
+        secondary: Some(DialogButton {
+            text: tt!(lang, "i18n.test"),
+            look: Look::Warning,
+            op: Some("test"),
+            href: None,
+            disabled: false,
+        }),
+        tertiary: None,
+        cancel: Some(DialogButton {
+            text: tt!(lang, "i18n.cancel"),
+            look: Look::Default,
+            op: None,
+            href: Some(back(&ctx)),
+            disabled: false,
+        }),
+        multipart: false,
+    };
+    let page_title = format!("{title} - {}", tt!(lang, "i18n.settings"));
+    ctx.render(layout::page(
+        &ctx,
+        &page_title,
+        widgets::dialog(&ctx, dialog),
+    ))
+}
+
+pub async fn listenarr_delete(ctx: Ctx) -> Response {
+    listenarr_delete_page(ctx, None).await
+}
+
+pub async fn listenarr_delete_post(ctx: Ctx, body: String) -> Response {
+    listenarr_delete_page(ctx, Some(body)).await
+}
+
+/// Removing Listenarr: audiobook requests stop until it is added again
+async fn listenarr_delete_page(ctx: Ctx, body: Option<String>) -> Response {
+    if let Err(r) = admin(&ctx) {
+        return r;
+    }
+    let lang = ctx.lang();
+    if body.is_some() {
+        let Some(mut values) = ctx.get("/settings/books").await else {
+            return widgets::error_page(&ctx, 500);
+        };
+        let l = &mut values["listenarr"];
+        l["enabled"] = json!(false);
+        l["url"] = json!("");
+        l["apiKey"] = json!("");
+        l["externalUrl"] = json!("");
+        l["qualityProfileId"] = Value::Null;
+        l["rootFolder"] = json!("");
+        let (code, _) = ctx.api("POST", "/settings/books", Some(&values)).await;
+        let cookie = if ok(code) {
+            let message = tt!(
+                lang,
+                "components.Settings.toastServerDeleted",
+                name = "Listenarr"
+            );
+            flash_cookies(&[("success", &message)])
+        } else {
+            let message = tt!(
+                lang,
+                "components.Settings.SettingsMain.toastSettingsFailure"
+            );
+            flash_cookies(&[("error", &message)])
+        };
+        return see_other(&back(&ctx), &[cookie]);
+    }
+    let title = tt!(
+        lang,
+        "components.Settings.deleteServer",
+        serverType = "Listenarr"
+    );
+    let dialog = Dialog {
+        title: Some(title.clone()),
+        subtitle: None,
+        backdrop: None,
+        action: ctx.path.clone(),
+        body: html! {
+            p { (t!(lang, "components.Settings.deleteserverconfirm")) }
+            p class="mt-2" { (t!(lang, "components.Settings.listenarrDeleteNote")) }
+        },
+        ok: Some(DialogButton {
+            text: tt!(lang, "i18n.delete"),
+            look: Look::Danger,
+            op: Some("ok"),
+            href: None,
+            disabled: false,
+        }),
+        secondary: None,
+        tertiary: None,
+        cancel: Some(DialogButton {
+            text: tt!(lang, "i18n.cancel"),
+            look: Look::Default,
+            op: None,
+            href: Some(back(&ctx)),
+            disabled: false,
+        }),
+        multipart: false,
+    };
+    ctx.render(layout::page(&ctx, &title, widgets::dialog(&ctx, dialog)))
 }
 
 #[cfg(test)]

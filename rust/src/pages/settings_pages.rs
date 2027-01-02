@@ -1102,7 +1102,7 @@ async fn books_page(mut ctx: Ctx, body: Option<String>) -> Response {
         return widgets::error_page(&ctx, 500);
     };
     let sent = body.as_deref().map(Sent::parse);
-    // The settings as the form holds them
+    // The settings as the form holds them; Listenarr is set up under Services
     let mut values = data.clone();
     if let Some(s) = &sent {
         let digits = |k: &str| {
@@ -1111,74 +1111,21 @@ async fn books_page(mut ctx: Ctx, body: Option<String>) -> Response {
                 .filter(char::is_ascii_digit)
                 .collect::<String>()
         };
-        values["listenarr"]["enabled"] = json!(s.checked("listenarr.enabled"));
-        values["listenarr"]["url"] = json!(s.text("listenarr.url"));
-        values["listenarr"]["apiKey"] = json!(s.text("listenarr.apiKey"));
-        values["listenarr"]["externalUrl"] = json!(s.text("listenarr.externalUrl"));
-        values["listenarr"]["qualityProfileId"] = s
-            .text("listenarr.qualityProfileId")
-            .parse::<i64>()
-            .ok()
-            .filter(|n| *n != 0)
-            .map(|n| json!(n))
-            .unwrap_or(Value::Null);
-        values["listenarr"]["rootFolder"] = json!(s.text("listenarr.rootFolder"));
-        values["listenarr"]["searchNow"] = json!(s.checked("listenarr.searchNow"));
-        values["audiobookshelf"]["enabled"] = json!(s.checked("audiobookshelf.enabled"));
-        values["audiobookshelf"]["url"] = json!(s.text("audiobookshelf.url"));
-        values["audiobookshelf"]["apiKey"] = json!(s.text("audiobookshelf.apiKey"));
-        values["audiobookshelf"]["externalUrl"] = json!(s.text("audiobookshelf.externalUrl"));
+        values["audiobookshelf"] = audiobookshelf_values(s, &data["audiobookshelf"]);
         values["autoApprove"] = json!(s.checked("autoApprove"));
         values["quota"] = json!({
             "quotaLimit": digits("quota.quotaLimit").parse::<i64>().unwrap_or(0),
             "quotaDays": digits("quota.quotaDays").parse::<i64>().unwrap_or(0),
         });
     }
-    let error_of = |v: &Value| {
-        v["message"]
-            .as_str()
-            .map(str::to_string)
-            .unwrap_or_else(|| tt!(lang, "i18n.error"))
-    };
-    let connection = |service: &str| json!({ "url": values[service]["url"], "apiKey": values[service]["apiKey"] });
-    let mut options: Option<Value> = None;
-    let mut toasts: Vec<(String, String)> = Vec::new();
     match sent.as_ref().and_then(|s| s.get("op")) {
-        Some("test-listenarr") => {
-            let (code, answer) = ctx
-                .api(
-                    "POST",
-                    "/settings/books/listenarr/test",
-                    Some(&connection("listenarr")),
-                )
-                .await;
-            if ok(code) {
-                options = Some(answer);
-                toasts.push(("success".into(), mt("listenarrworks")));
-            } else {
-                toasts.push(("error".into(), error_of(&answer)));
-            }
-        }
         Some("test-audiobookshelf") => {
-            let (code, answer) = ctx
-                .api(
-                    "POST",
-                    "/settings/books/audiobookshelf/test",
-                    Some(&connection("audiobookshelf")),
-                )
-                .await;
-            if ok(code) {
-                toasts.push((
-                    "success".into(),
-                    tt!(
-                        lang,
-                        &format!("{scope}.audiobookshelfworks"),
-                        count = answer["bookCount"].as_i64().unwrap_or(0)
-                    ),
-                ));
-            } else {
-                toasts.push(("error".into(), error_of(&answer)));
-            }
+            let (appearance, message) = test_audiobookshelf(&ctx, &values["audiobookshelf"]).await;
+            ctx.flash = Some(super::Flash {
+                appearance,
+                message,
+                more: Vec::new(),
+            });
         }
         Some(_) => {
             let (code, answer) = ctx.api("POST", "/settings/books", Some(&values)).await;
@@ -1197,77 +1144,14 @@ async fn books_page(mut ctx: Ctx, body: Option<String>) -> Response {
         }
         None => {}
     }
-    // The names of the saved profile and folder come from Listenarr
-    if options.is_none() && values["listenarr"]["enabled"] == true {
-        let (code, answer) = ctx
-            .api(
-                "POST",
-                "/settings/books/listenarr/test",
-                Some(&connection("listenarr")),
-            )
-            .await;
-        if ok(code) {
-            options = Some(answer);
-        } else if sent.is_none() {
-            toasts.push(("error".into(), error_of(&answer)));
-        }
-    }
-    // Shown with any toast the page already carries, such as "saved"
-    match (&mut ctx.flash, toasts.split_first()) {
-        (Some(flash), Some(_)) => flash.more.extend(toasts.iter().cloned()),
-        (None, Some((first, rest))) => {
-            ctx.flash = Some(super::Flash {
-                appearance: first.0.clone(),
-                message: first.1.clone(),
-                more: rest.to_vec(),
-            });
-        }
-        _ => {}
-    }
-    let l = &values["listenarr"];
-    let a = &values["audiobookshelf"];
     let s = |v: &Value| match v {
         Value::String(s) => s.clone(),
         Value::Number(n) => n.to_string(),
         _ => String::new(),
     };
-    let profiles = options
-        .as_ref()
-        .and_then(|o| o["qualityProfiles"].as_array().cloned())
-        .unwrap_or_default();
-    let folders = options
-        .as_ref()
-        .and_then(|o| o["rootFolders"].as_array().cloned())
-        .unwrap_or_default();
-    let folder = s(&l["rootFolder"]);
-    let profile = s(&l["qualityProfileId"]);
-    let book_row =
-        |id: &str, label: Markup, tip: Option<Markup>, checkbox: bool, content: Markup| {
-            html! {
-                div class="form-row" {
-                    label for=(id) class=(if checkbox { "checkbox-label" } else { "text-label" }) {
-                        (label)
-                        @if let Some(t) = tip { span class="label-tip" { (t) } }
-                    }
-                    div class="form-input-area" { div class="form-input-field" { (content) } }
-                }
-            }
-        };
-    let url_box = |id: &str, value: String| {
-        html! {
-            input type="text" inputmode="url" autocapitalize="none" id=(id) name=(id) value=(value);
-        }
-    };
     let check = |id: &str, on: bool| html! { input type="checkbox" id=(id) name=(id) value="true" checked[on]; };
-    let test_button = |op: &str, text: Markup| {
-        html! {
-            div class="mt-6" {
-                button type="submit" name="op" value=(op) class=(widgets::button_class(Look::Default, Size::Md, "")) data-sending=(mt("testing")) {
-                    span class="flex items-center" { (icons::line(outline::BEAKER, "")) span { (text) } }
-                }
-            }
-        }
-    };
+    let l = &values["listenarr"];
+    let listenarr_on = l["enabled"] == true && l["url"].as_str().is_some_and(|u| !u.is_empty());
     let content = html! {
         h2 class="heading" { (m("books")) }
         p class="description" { (m("booksdescription")) }
@@ -1276,51 +1160,15 @@ async fn books_page(mut ctx: Ctx, body: Option<String>) -> Response {
             (default_submit("save"))
             section class="section" aria-labelledby="listenarr-settings" {
                 h3 id="listenarr-settings" class="text-xl font-bold" { (m("listenarr")) }
-                (book_row("listenarr.enabled", m("enablelistenarr"), None, true, check("listenarr.enabled", l["enabled"] == true)))
-                (book_row("listenarr.url", m("address"), Some(m("listenarraddresstip")), false, url_box("listenarr.url", s(&l["url"]))))
-                div class="form-row" {
-                    label for="listenarr.apiKey" class="text-label" { (m("apikey")) span class="label-tip" { (m("listenarrkeytip")) } }
-                    div class="form-input-area" { (forms::sensitive(&ctx, "listenarr.apiKey", "listenarr.apiKey", &s(&l["apiKey"]), "off", None, false)) }
+                p class="description" {
+                    @if listenarr_on { (m("listenarrready")) } @else { (m("listenarrmissing")) }
+                    " " (m("listenarronservices"))
                 }
-                (book_row("listenarr.externalUrl", m("externaladdress"), Some(m("externaladdresstip")), false, url_box("listenarr.externalUrl", s(&l["externalUrl"]))))
-                (test_button("test-listenarr", m("testlistenarr")))
-                (book_row("listenarr.qualityProfileId", m("qualityprofile"), options.is_none().then(|| m("tofindprofiles")), false, html! {
-                    select id="listenarr.qualityProfileId" name="listenarr.qualityProfileId" {
-                        option value="" { (m("listenarrdefault")) }
-                        @if options.is_none() && !profile.is_empty() { option value=(profile) selected { (profile) } }
-                        @for p in &profiles {
-                            @let id = s(&p["id"]);
-                            option value=(id) selected[id == profile] { (p["name"].as_str().unwrap_or("")) }
-                        }
-                    }
-                }))
-                (book_row("listenarr.rootFolder", m("folder"), None, false, html! {
-                    select id="listenarr.rootFolder" name="listenarr.rootFolder" {
-                        option value="" { (m("listenarrdefault")) }
-                        @if !folder.is_empty() && !folders.iter().any(|f| f["path"].as_str() == Some(folder.as_str())) {
-                            option value=(folder) selected { (folder) }
-                        }
-                        @for f in &folders {
-                            @let path = f["path"].as_str().unwrap_or("");
-                            @let name = f["name"].as_str().unwrap_or(path);
-                            option value=(path) selected[path == folder] { @if name == path { (path) } @else { (name) " (" (path) ")" } }
-                        }
-                    }
-                }))
-                (book_row("listenarr.searchNow", m("searchnow"), Some(m("searchnowtip")), true, check("listenarr.searchNow", l["searchNow"] == true)))
-            }
-            section class="section" aria-labelledby="audiobookshelf-settings" {
-                h3 id="audiobookshelf-settings" class="text-xl font-bold" { (m("audiobookshelf")) }
-                p class="description" { (m("audiobookshelfdescription")) }
-                (book_row("audiobookshelf.enabled", m("enableaudiobookshelf"), None, true, check("audiobookshelf.enabled", a["enabled"] == true)))
-                (book_row("audiobookshelf.url", m("address"), Some(m("audiobookshelfaddresstip")), false, url_box("audiobookshelf.url", s(&a["url"]))))
-                div class="form-row" {
-                    label for="audiobookshelf.apiKey" class="text-label" { (m("apikey")) span class="label-tip" { (m("audiobookshelfkeytip")) } }
-                    div class="form-input-area" { (forms::sensitive(&ctx, "audiobookshelf.apiKey", "audiobookshelf.apiKey", &s(&a["apiKey"]), "off", None, false)) }
+                div class="mt-4" {
+                    (widgets::link_button("/settings/services", Look::Default, Size::Md, "", m("gotoservices")))
                 }
-                (book_row("audiobookshelf.externalUrl", m("externaladdress"), Some(m("externaladdresstip")), false, url_box("audiobookshelf.externalUrl", s(&a["externalUrl"]))))
-                (test_button("test-audiobookshelf", m("testaudiobookshelf")))
             }
+            (audiobookshelf_fields(&ctx, &values["audiobookshelf"], "test-audiobookshelf"))
             section class="section" aria-labelledby="request-settings" {
                 h3 id="request-settings" class="text-xl font-bold" { (m("requests")) }
                 (book_row("autoApprove", m("autoapprove"), Some(m("autoapprovetip")), true, check("autoApprove", values["autoApprove"] == true)))
@@ -1341,4 +1189,96 @@ async fn books_page(mut ctx: Ctx, body: Option<String>) -> Response {
         }
     };
     page(&ctx, &mt("books"), content)
+}
+
+fn book_row(
+    id: &str,
+    label: Markup,
+    tip: Option<Markup>,
+    checkbox: bool,
+    content: Markup,
+) -> Markup {
+    html! {
+        div class="form-row" {
+            label for=(id) class=(if checkbox { "checkbox-label" } else { "text-label" }) {
+                (label)
+                @if let Some(t) = tip { span class="label-tip" { (t) } }
+            }
+            div class="form-input-area" { div class="form-input-field" { (content) } }
+        }
+    }
+}
+
+/// The Audiobookshelf settings a form sent
+pub fn audiobookshelf_values(s: &Sent, saved: &Value) -> Value {
+    let mut a = saved.clone();
+    a["enabled"] = json!(s.checked("audiobookshelf.enabled"));
+    a["url"] = json!(s.text("audiobookshelf.url"));
+    a["apiKey"] = json!(s.text("audiobookshelf.apiKey"));
+    a["externalUrl"] = json!(s.text("audiobookshelf.externalUrl"));
+    a
+}
+
+/// Tries Audiobookshelf: the toast that says how it went
+pub async fn test_audiobookshelf(ctx: &Ctx, a: &Value) -> (String, String) {
+    let lang = ctx.lang();
+    let (code, answer) = ctx
+        .api(
+            "POST",
+            "/settings/books/audiobookshelf/test",
+            Some(&json!({ "url": a["url"], "apiKey": a["apiKey"] })),
+        )
+        .await;
+    if ok(code) {
+        (
+            "success".into(),
+            tt!(
+                lang,
+                "components.Settings.SettingsBooks.audiobookshelfworks",
+                count = answer["bookCount"].as_i64().unwrap_or(0)
+            ),
+        )
+    } else {
+        (
+            "error".into(),
+            answer["message"]
+                .as_str()
+                .map(str::to_string)
+                .unwrap_or_else(|| tt!(lang, "i18n.error")),
+        )
+    }
+}
+
+/// The Audiobookshelf part of a form, for the audiobook settings and the
+/// setup; its Test button sends `test_op`
+pub fn audiobookshelf_fields(ctx: &Ctx, a: &Value, test_op: &str) -> Markup {
+    let lang = ctx.lang();
+    let scope = "components.Settings.SettingsBooks";
+    let m = |k: &str| t!(lang, &format!("{scope}.{k}"));
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let url_box = |id: &str, value: String| {
+        html! {
+            input type="text" inputmode="url" autocapitalize="none" id=(id) name=(id) value=(value);
+        }
+    };
+    html! {
+        section class="section" aria-labelledby="audiobookshelf-settings" {
+            h3 id="audiobookshelf-settings" class="text-xl font-bold" { (m("audiobookshelf")) }
+            p class="description" { (m("audiobookshelfdescription")) }
+            (book_row("audiobookshelf.enabled", m("enableaudiobookshelf"), None, true, html! {
+                input type="checkbox" id="audiobookshelf.enabled" name="audiobookshelf.enabled" value="true" checked[a["enabled"] == true];
+            }))
+            (book_row("audiobookshelf.url", m("address"), Some(m("audiobookshelfaddresstip")), false, url_box("audiobookshelf.url", s(&a["url"]))))
+            div class="form-row" {
+                label for="audiobookshelf.apiKey" class="text-label" { (m("apikey")) span class="label-tip" { (m("audiobookshelfkeytip")) } }
+                div class="form-input-area" { (forms::sensitive(ctx, "audiobookshelf.apiKey", "audiobookshelf.apiKey", &s(&a["apiKey"]), "off", None, false)) }
+            }
+            (book_row("audiobookshelf.externalUrl", m("externaladdress"), Some(m("externaladdresstip")), false, url_box("audiobookshelf.externalUrl", s(&a["externalUrl"]))))
+            div class="mt-6" {
+                button type="submit" name="op" value=(test_op) class=(widgets::button_class(Look::Default, Size::Md, "")) data-sending=(tt!(lang, &format!("{scope}.testing"))) {
+                    span class="flex items-center" { (icons::line(outline::BEAKER, "")) span { (m("testaudiobookshelf")) } }
+                }
+            }
+        }
+    }
 }

@@ -2,7 +2,7 @@
 
 This is a fork of [Seerr](https://github.com/seerr-team/seerr) that adds two things:
 
-- **Audiobook requests.** People search the Audible catalog and request books. Approved requests go to [Listenarr](https://github.com/Listenarrs/Listenarr). With [Audiobookshelf](https://www.audiobookshelf.org) connected, books that are already there are marked. Set it up under **Settings > Audiobooks**.
+- **Audiobook requests.** People search the Audible catalog and request books. Approved requests go to [Listenarr](https://github.com/Listenarrs/Listenarr). With [Audiobookshelf](https://www.audiobookshelf.org) connected, books that are already there are marked. Both can be added during the first setup: Audiobookshelf with the media server, and Listenarr with Radarr and Sonarr. Later, Listenarr is under **Settings > Services**, and Audiobookshelf and the request rules are under **Settings > Audiobooks**.
 - **Use with a screen reader.** Every control has a name, dialogs and page changes move the focus, and messages are spoken.
 
 ## Install on Windows
